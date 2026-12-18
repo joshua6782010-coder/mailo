@@ -15,6 +15,7 @@
   });
   $$('#menu a').forEach(a => a.addEventListener('click', () => { nav.classList.remove('open'); burger.setAttribute('aria-expanded', false); }));
 
+  if ($('.seg')) {
   /* ---------- hero: selector de canal ---------- */
   const canales = {
     email: {
@@ -59,6 +60,7 @@
   document.fonts?.ready.then(() => movePill(btns.find(b => b.getAttribute('aria-pressed') === 'true')));
   // rota solo hasta que el usuario elija un canal
   if (!reduce) heroAuto = setInterval(() => { heroIdx = (heroIdx + 1) % 3; setCanal(order[heroIdx]); }, 4500);
+  }
 
   /* ---------- acordeón con autoplay ---------- */
   const acc = $('#acc'), accBtns = $$('.acc-btn', acc), vis = $$('.vis');
