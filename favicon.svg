@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Mailo">
+  <defs>
+    <linearGradient id="mailo-g" x1="14" y1="20" x2="104" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7B4DFF"/>
+      <stop offset=".55" stop-color="#4F7BFF"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <!-- M: la V central es la solapa de un sobre (email) -->
+  <path d="M26 72 V38 Q26 30 33 34 L60 58 L87 34 Q94 30 94 38 V92"
+        fill="none" stroke="url(#mailo-g)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- pierna izquierda que termina en la cola de un globo de chat (SMS / WhatsApp) -->
+  <path d="M18.5 64 V99 L12.5 109 Q10.5 113.5 15 111.5 L29 103.5 Q33.5 101 33.5 95.5 V64 Z" fill="url(#mailo-g)"/>
+  <!-- punto de notificación -->
+  <circle cx="104" cy="19" r="8" fill="#C6FF3D"/>
+</svg>

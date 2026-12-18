@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailo · Panel de envío</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body class="panel-body">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="mg" x1="14" y1="20" x2="104" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7B4DFF"/><stop offset=".55" stop-color="#4F7BFF"/><stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <symbol id="iso" viewBox="0 0 120 120">
+      <path d="M26 72 V38 Q26 30 33 34 L60 58 L87 34 Q94 30 94 38 V92" fill="none" stroke="url(#mg)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M18.5 64 V99 L12.5 109 Q10.5 113.5 15 111.5 L29 103.5 Q33.5 101 33.5 95.5 V64 Z" fill="url(#mg)"/>
+      <circle cx="104" cy="19" r="8" fill="#C6FF3D"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="p-top">
+  <a href="index.html" class="logo"><svg viewBox="0 0 120 120"><use href="#iso"/></svg><span>mailo</span></a>
+  <span class="p-title">Panel · Email HTML</span>
+  <span class="estado" id="estado">Conectando…</span>
+</header>
+
+<main class="p-grid">
+  <!-- ========== columna de pasos ========== -->
+  <div class="p-steps">
+
+    <section class="step" aria-labelledby="s1">
+      <h2 id="s1"><i>1</i> Plantilla HTML</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="archivo" accept=".html,.htm,text/html" hidden>
+        <strong>Arrastra tu archivo .html</strong>
+        <span>o haz clic para elegirlo</span>
+      </label>
+      <div class="row">
+        <button type="button" class="mini" id="btn-pegar">Pegar código</button>
+        <button type="button" class="mini" id="btn-ejemplo">Usar plantilla de ejemplo</button>
+      </div>
+      <textarea id="codigo" class="code" rows="8" placeholder="&lt;!DOCTYPE html&gt;…" hidden spellcheck="false" aria-label="Código HTML"></textarea>
+      <p class="meta" id="info-html">Aún no hay plantilla.</p>
+    </section>
+
+    <section class="step" aria-labelledby="s2">
+      <h2 id="s2"><i>2</i> Asunto</h2>
+      <input type="text" id="asunto" class="inp" maxlength="150" placeholder="Hola {{nombre}}, esto es lo nuevo del mes" aria-label="Asunto">
+      <p class="meta" id="info-remitente">—</p>
+    </section>
+
+    <section class="step" aria-labelledby="s3">
+      <h2 id="s3"><i>3</i> Para <span class="opc">opcional</span></h2>
+      <textarea id="lista" class="code" rows="3" spellcheck="false" aria-label="Destinatarios" placeholder="ana@empresa.com, Ana&#10;luis@empresa.com, Luis"></textarea>
+      <div class="row">
+        <label class="mini file">Cargar CSV<input type="file" id="csv" accept=".csv,.txt" hidden></label>
+        <span class="meta" id="info-lista">Un correo por línea · nombre opcional después de una coma</span>
+      </div>
+    </section>
+
+    <section class="step" aria-labelledby="s4">
+      <h2 id="s4"><i>4</i> Revisión</h2>
+      <ul class="checks" id="checks"><li class="info">Carga una plantilla para revisarla.</li></ul>
+      <button type="button" class="btn btn-sec w" id="btn-corregir" disabled>Corregir automáticamente</button>
+      <p class="meta">Pasa el CSS a estilos <em>inline</em>, quita scripts y archivos CSS externos. Las consultas <code>@media</code> se conservan.</p>
+    </section>
+
+    <section class="step" aria-labelledby="s5">
+      <h2 id="s5"><i>5</i> Llévalo a tu Outlook</h2>
+      <p class="meta" style="margin-top:0">Sin dominios ni configuraciones: el correo sale de tu propia cuenta, como cualquier otro.</p>
+      <button type="button" class="btn btn-pri w" id="btn-copiar" disabled>Copiar correo listo</button>
+      <ol class="pasos-ol">
+        <li>En Outlook, crea un <b>Nuevo correo</b>.</li>
+        <li>Haz clic en el cuerpo y pega con <b>Ctrl + V</b>.</li>
+        <li>Escribe destinatario y asunto, y <b>Enviar</b>.</li>
+      </ol>
+      <div class="o-sep"><span>o bien</span></div>
+      <button type="button" class="btn btn-sec w" id="btn-eml" disabled>Descargar borrador de Outlook</button>
+      <p class="meta">Ábrelo con doble clic: se abre un correo nuevo con asunto, destinatario y diseño. Solo revisas y das <b>Enviar</b>. Funciona en Outlook clásico de escritorio.</p>
+
+      <div id="envio-directo" hidden>
+        <div class="o-sep"><span>envío directo (cuenta conectada)</span></div>
+        <div class="row">
+          <input type="email" id="prueba" class="inp" placeholder="tu@empresa.com" aria-label="Correo para la prueba">
+          <button type="button" class="btn btn-sec" id="btn-prueba">Enviar prueba</button>
+        </div>
+        <button type="button" class="btn btn-pri w" id="btn-enviar" disabled>Enviar a la lista</button>
+      </div>
+      <div class="resultado" id="resultado" aria-live="polite" hidden></div>
+    </section>
+  </div>
+
+  <!-- ========== vista previa ========== -->
+  <section class="p-preview" aria-label="Vista previa">
+    <div class="pv-bar">
+      <div class="seg mini-seg" role="group" aria-label="Dispositivo">
+        <button type="button" aria-pressed="true" data-w="desk">Escritorio</button>
+        <button type="button" aria-pressed="false" data-w="movil">Móvil</button>
+      </div>
+      <label class="meta pv-como">Ver como
+        <select id="ver-como"><option value="">(sin destinatario)</option></select>
+      </label>
+    </div>
+    <div class="pv-mail">
+      <div class="pv-head">
+        <div><b id="pv-from">Mailo</b><small id="pv-to">para: —</small></div>
+        <div class="pv-subj" id="pv-subj">Sin asunto</div>
+      </div>
+      <div class="pv-frame" id="pv-frame">
+        <iframe id="vista" title="Vista previa del correo" sandbox="allow-same-origin allow-popups"></iframe>
+        <div class="pv-empty" id="pv-empty">La vista previa aparecerá aquí</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="confirmar">
+  <form method="dialog">
+    <h3>¿Enviar ahora?</h3>
+    <p id="confirmar-txt"></p>
+    <div class="row end"><button value="no" class="btn btn-sec">Cancelar</button><button value="si" class="btn btn-pri">Sí, enviar</button></div>
+  </form>
+</dialog>
+
+<script src="panel.js" defer></script>
+</body>
+</html>

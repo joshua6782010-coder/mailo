@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Novedades del mes</title>
+<style>
+  body { margin:0; padding:0; background:#EEF0F8; }
+  .contenedor { width:600px; max-width:600px; background:#ffffff; border-radius:16px; }
+  .cabecera { background:#07081A; padding:28px 32px; border-radius:16px 16px 0 0; }
+  .marca { font-family:Arial, Helvetica, sans-serif; font-size:22px; font-weight:bold; color:#ffffff; letter-spacing:-0.5px; }
+  .punto { color:#C6FF3D; }
+  .titulo { font-family:Arial, Helvetica, sans-serif; font-size:28px; line-height:34px; font-weight:bold; color:#07081A; margin:0 0 12px; }
+  .texto { font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px; color:#41466B; margin:0 0 20px; }
+  .boton { display:inline-block; background:#7B4DFF; color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:16px; font-weight:bold; text-decoration:none; padding:14px 26px; border-radius:10px; }
+  .tarjeta { background:#F4F5FF; border-radius:12px; padding:18px; }
+  .dato { font-family:Arial, Helvetica, sans-serif; font-size:26px; font-weight:bold; color:#4F7BFF; }
+  .etiqueta { font-family:Arial, Helvetica, sans-serif; font-size:13px; color:#6B7099; }
+  .pie { font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#8A90B8; padding:24px 32px; }
+  @media only screen and (max-width:620px) {
+    .contenedor { width:100% !important; border-radius:0 !important; }
+    .col { display:block !important; width:100% !important; padding:0 0 12px !important; }
+  }
+</style>
+</head>
+<body>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EEF0F8">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" class="contenedor" cellpadding="0" cellspacing="0" border="0">
+      <tr><td class="cabecera"><span class="marca">mailo<span class="punto">.</span></span></td></tr>
+      <tr><td style="padding:36px 32px 12px;">
+        <h1 class="titulo">Hola {{nombre}}, esto es lo nuevo del mes</h1>
+        <p class="texto">Este es un correo de ejemplo para probar Mailo. Está hecho con tablas y estilos que el panel convierte a <em>inline</em>, para que se vea igual en Gmail, Outlook y el celular.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td>
+          <a class="boton" href="https://www.grupobatia.com.mx">Ver novedades</a>
+        </td></tr></table>
+      </td></tr>
+      <tr><td style="padding:24px 32px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td class="col" width="50%" style="padding-right:8px;"><div class="tarjeta"><div class="dato">3</div><div class="etiqueta">canales en un solo panel</div></div></td>
+          <td class="col" width="50%" style="padding-left:8px;"><div class="tarjeta"><div class="dato">1 clic</div><div class="etiqueta">para enviar una prueba</div></div></td>
+        </tr></table>
+      </td></tr>
+      <tr><td class="pie">Recibes este correo porque formas parte de la lista interna de pruebas de Mailo.<br>Si no quieres recibir más correos, responde con la palabra BAJA.</td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>
