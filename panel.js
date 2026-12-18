@@ -210,6 +210,7 @@
   const pintarVista = () => {
     const d = st.dests.find(x => x.email === $('#ver-como').value);
     $('#pv-empty').hidden = !!st.html.trim();
+    $('.pv-mail').classList.toggle('vacia', !st.html.trim());
     $('#pv-subj').textContent = personalizar($('#asunto').value, d) || 'Sin asunto';
     $('#pv-to').textContent = 'para: ' + (d ? (d.nombre ? `${d.nombre} <${d.email}>` : d.email) : '—');
     // los enlaces de la vista previa se abren aparte; los scripts no corren (sandbox)
@@ -247,7 +248,61 @@
     $('#btn-eml').disabled = !st.html.trim();
     $('#btn-eml').textContent = dests.length > 1 ? `Descargar ${Math.min(dests.length, 10)} borradores de Outlook` : 'Descargar borrador de Outlook';
     pintarVista();
+    progreso(errores);
   };
+
+  /* ---------------- progreso de pasos y estado del fondo ---------------- */
+  const pasos = $$('.p-steps > .step');
+  const progreso = (errores = st.revision?.filter(x => x.nivel === 'error').length || 0) => {
+    const html = !!st.html.trim(), asunto = !!$('#asunto').value.trim();
+    const avisos = (st.revision || []).filter(x => x.nivel === 'aviso').length;
+    const hecho = [html, asunto, st.dests.length > 0, html && errores === 0, !!st.entregado];
+    pasos.forEach((p, i) => p.classList.toggle('hecho', hecho[i]));
+    // el paso activo es el primero pendiente (el 3 es opcional)
+    const activo = [0, 1, 3, 4].find(i => !hecho[i]);
+    pasos.forEach((p, i) => p.classList.toggle('activo', i === activo));
+    const req = [hecho[0], hecho[1], hecho[3], hecho[4]].filter(Boolean).length;
+    $('#p-prog').style.transform = `scaleX(${req / 4})`;
+    const estado = !html ? 'vacio' : errores ? 'error' : avisos ? 'aviso' : asunto ? 'listo' : 'cargado';
+    window.MailoFondo?.estado(estado);
+  };
+  const celebrar = () => {
+    st.entregado = true; progreso();
+    window.MailoFondo?.celebrar();
+    const pv = $('.pv-mail'); pv.classList.add('celebra');
+    setTimeout(() => pv.classList.remove('celebra'), 2000);
+  };
+
+  addEventListener('load', () => progreso()); // el fondo WebGL carga como módulo, después de este archivo
+
+  /* soltar el archivo en cualquier parte de la ventana */
+  let arrastres = 0;
+  const conArchivo = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (!conArchivo(e)) return; e.preventDefault(); if (arrastres++ === 0) { document.body.classList.add('arrastrando'); window.MailoFondo?.estado('atrae'); } });
+  document.addEventListener('dragover', e => { if (conArchivo(e)) e.preventDefault(); });
+  const soltarFin = () => { arrastres = 0; document.body.classList.remove('arrastrando'); progreso(); };
+  document.addEventListener('dragleave', e => { if (!conArchivo(e)) return; if (--arrastres <= 0) soltarFin(); });
+  document.addEventListener('drop', e => {
+    if (!conArchivo(e)) return; e.preventDefault(); soltarFin();
+    if (!drop.contains(e.target)) leer(e.dataTransfer.files[0]);
+  });
+
+  /* luz que sigue al cursor en la zona de arrastre */
+  drop.addEventListener('pointermove', e => {
+    const r = drop.getBoundingClientRect();
+    drop.style.setProperty('--mx', `${e.clientX - r.left}px`); drop.style.setProperty('--my', `${e.clientY - r.top}px`);
+  });
+
+  /* inclinación 3D suave de la vista previa */
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && matchMedia('(pointer:fine)').matches) {
+    const pvSec = $('.p-preview'), pvMail = $('.pv-mail');
+    pvSec.addEventListener('pointermove', e => {
+      const r = pvSec.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      pvMail.style.setProperty('--ry', `${x * 3}deg`); pvMail.style.setProperty('--rx', `${-y * 2.4}deg`);
+    });
+    pvSec.addEventListener('pointerleave', () => { pvMail.style.setProperty('--ry', '0deg'); pvMail.style.setProperty('--rx', '0deg'); });
+  }
 
   /* ---------------- 5 · enviar ---------------- */
   const mostrar = (tipo, html) => { const r = $('#resultado'); r.hidden = false; r.className = 'resultado ' + tipo; r.innerHTML = html; };
@@ -330,6 +385,7 @@
       ok = copiaClasica(x.cuerpo);
     }
     const asunto = personalizar($('#asunto').value.trim(), d);
+    if (ok) celebrar();
     mostrar(ok ? 'ok' : 'err', ok
       ? `<b>Copiado ✓</b> Ahora en Outlook: <b>Nuevo correo → Ctrl + V</b>.${asunto ? `<br>Asunto: <code>${esc(asunto)}</code>` : ''}${d ? `<br>Para: <code>${esc(d.email)}</code>` : ''}`
       : '<b>No se pudo copiar.</b> Usa mejor "Descargar borrador de Outlook".');
@@ -368,6 +424,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       await new Promise(r => setTimeout(r, 300));
     }
+    celebrar();
     mostrar('ok', `<b>${lista.length} borrador(es) descargado(s) ✓</b> Ábrelos desde Descargas con doble clic: Outlook los abre como correo nuevo. Revisa y da <b>Enviar</b>.` +
       (st.dests.length > 10 ? '<br>Se descargaron los primeros 10.' : ''));
   });

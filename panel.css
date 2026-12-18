@@ -81,3 +81,110 @@ dialog p{color:var(--gris);font-size:14.5px}
 .o-sep{display:flex;align-items:center;gap:10px;margin:18px 0 6px;font-family:var(--mono);font-size:11px;color:var(--gris-2);text-transform:uppercase;letter-spacing:.08em}
 .o-sep::before,.o-sep::after{content:"";flex:1;height:1px;background:var(--linea)}
 .estado.outlook::before{background:var(--cian);box-shadow:0 0 10px var(--cian)}
+
+/* =========================================================
+   Panel inmersivo (v2): lienzo de partículas, cristal y progreso
+   ========================================================= */
+#gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;pointer-events:none}
+.no-gl #gl{display:none}
+.panel-body{background:#05060F}
+.no-gl .panel-body{background:radial-gradient(60% 50% at 75% 35%,rgba(123,77,255,.3),transparent 70%),radial-gradient(40% 40% at 15% 80%,rgba(34,211,238,.14),transparent 70%),#05060F}
+.p-top,.p-grid{position:relative;z-index:1}
+section.step,section.p-preview{padding:0}           /* anula el padding de secciones de la landing */
+section.step{padding:22px}
+
+/* cabecera de cristal con progreso */
+.p-top{background:rgba(5,6,15,.55);border-bottom:1px solid rgba(255,255,255,.06);backdrop-filter:blur(18px) saturate(1.4)}
+.p-prog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:rgba(255,255,255,.05);overflow:hidden}
+.p-prog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--violeta),var(--cian),var(--lima));transform-origin:left;transform:scaleX(0);transition:transform .9s var(--ease)}
+.estado{background:rgba(255,255,255,.03);backdrop-filter:blur(8px)}
+
+/* riel de pasos */
+.p-steps{position:relative;gap:16px}
+.p-steps::before{content:"";position:absolute;left:33px;top:30px;bottom:30px;width:1px;background:linear-gradient(to bottom,rgba(123,77,255,.5),rgba(34,211,238,.25),transparent);z-index:0}
+
+/* tarjetas de cristal */
+.step{position:relative;z-index:1;border:1px solid rgba(255,255,255,.08);border-radius:22px;
+  background:linear-gradient(160deg,rgba(28,30,72,.55),rgba(10,11,32,.55));
+  backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 20px 50px -20px rgba(0,0,0,.6);
+  transition:border-color .5s var(--ease),box-shadow .5s var(--ease),transform .5s var(--ease);
+  animation:p-entra .9s var(--ease) both;animation-delay:calc(var(--n,0) * 80ms)}
+.step:nth-child(1){--n:0}.step:nth-child(2){--n:1}.step:nth-child(3){--n:2}.step:nth-child(4){--n:3}.step:nth-child(5){--n:4}
+@keyframes p-entra{from{opacity:0;transform:translateY(22px);filter:blur(6px)}}
+.step::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;transition:opacity .5s var(--ease);
+  background:linear-gradient(135deg,var(--violeta),var(--azul) 45%,var(--cian));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.step.activo::before{opacity:1}
+.step.activo{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(79,123,255,.15),0 24px 60px -18px rgba(79,123,255,.45)}
+.step h2{font-family:var(--display);font-weight:500;font-size:16px}
+.step h2 i{position:relative;width:26px;height:26px;border-radius:9px;transition:background .4s,color .4s,box-shadow .4s}
+.step.hecho h2 i{background:var(--lima);color:transparent;box-shadow:0 0 18px rgba(198,255,61,.5)}
+.step.hecho h2 i::after{content:"";position:absolute;left:9px;top:5px;width:6px;height:11px;border:solid #07081A;border-width:0 2.2px 2.2px 0;transform:rotate(45deg);animation:p-check .45s var(--ease) both}
+@keyframes p-check{from{transform:rotate(45deg) scale(0)}}
+
+/* zona de arrastre viva */
+.drop{position:relative;overflow:hidden;border:1.5px dashed rgba(123,77,255,.45);background:rgba(123,77,255,.05)}
+.drop::after{content:"";position:absolute;inset:0;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(34,211,238,.16),transparent 60%);opacity:0;transition:opacity .3s}
+.drop:hover::after,.drop.over::after{opacity:1}
+.drop.over{border-color:var(--cian);transform:scale(1.015);background:rgba(34,211,238,.08)}
+.drop strong,.drop span{position:relative;z-index:1}
+body.arrastrando .drop{border-color:var(--cian)}
+
+/* entradas y botones */
+.inp,.code,.pv-como select{background:rgba(5,6,15,.55);border-color:rgba(255,255,255,.1)}
+.inp:focus,.code:focus{border-color:var(--cian);box-shadow:0 0 0 4px rgba(34,211,238,.12)}
+.mini{background:rgba(255,255,255,.03);transition:background .2s,border-color .2s,transform .2s}
+.mini:hover{border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
+#btn-copiar{position:relative;overflow:hidden;padding:16px 20px;font-size:15px}
+#btn-copiar:not([disabled])::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:p-brillo 3.2s var(--ease) infinite}
+@keyframes p-brillo{0%,55%{left:-60%}100%{left:130%}}
+.checks li{background:rgba(5,6,15,.35);animation:p-entra .6s var(--ease) both}
+.checks li:nth-child(2){animation-delay:.05s}.checks li:nth-child(3){animation-delay:.1s}.checks li:nth-child(4){animation-delay:.15s}.checks li:nth-child(n+5){animation-delay:.2s}
+.resultado{background:rgba(5,6,15,.6);backdrop-filter:blur(10px);animation:p-entra .6s var(--ease) both}
+
+/* vista previa flotante */
+.p-preview{perspective:1600px}
+.pv-bar{padding:4px 2px}
+.pv-mail{position:relative;border:1px solid rgba(255,255,255,.14);border-radius:22px;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.03);
+  transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;
+  transition:transform .6s var(--ease),background .6s var(--ease),opacity .5s}
+.pv-head{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.pv-head .pv-subj{grid-column:1/-1}
+.pv-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-size:14px;color:#fff;background:var(--grad)}
+.pv-frame iframe{transition:width .5s var(--ease),height .5s var(--ease),border-radius .5s var(--ease),opacity .5s,margin .5s var(--ease)}
+
+/* modo móvil: marco de teléfono */
+.pv-frame.movil{align-items:center;background:radial-gradient(60% 50% at 50% 40%,#E8EBFA,#DCE0F2)}
+.pv-frame.movil iframe{width:375px;height:calc(100% - 36px);margin:18px 0;border-radius:34px;border:10px solid #0E1030;box-shadow:0 30px 60px -20px rgba(14,16,48,.6)}
+
+/* vista previa vacía: cristal que deja ver las partículas */
+.pv-mail.vacia{background:rgba(255,255,255,.02);border-color:rgba(255,255,255,.12)}
+.pv-mail.vacia .pv-head{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08);color:var(--niebla)}
+.pv-mail.vacia .pv-head small,.pv-mail.vacia .pv-subj{color:var(--gris)}
+.pv-mail.vacia .pv-frame{background:transparent}
+.pv-empty{background:transparent;color:var(--niebla);text-align:center;align-items:end;padding-bottom:9%}
+.pv-e-tag{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--cian)}
+.pv-e-tit{font-family:var(--display);font-weight:500;font-size:clamp(22px,2.4vw,34px);color:#fff;margin-top:8px;letter-spacing:-.02em}
+.pv-e-sub{font-family:var(--text);font-size:13.5px;color:var(--gris);margin-top:6px}
+body.arrastrando .pv-mail{border-color:var(--cian);box-shadow:0 0 0 1px var(--cian),0 0 60px rgba(34,211,238,.35)}
+body.arrastrando .pv-mail:not(.vacia) .pv-frame iframe{opacity:.15}
+
+/* celebración al copiar: el cristal deja ver la ✓ */
+.pv-mail.celebra .pv-frame iframe{opacity:.04}
+.pv-mail.celebra{background:rgba(255,255,255,.03)}
+.pv-mail.celebra .pv-head{opacity:.4}
+
+@media (max-width:960px){
+  .p-steps::before{left:25px}
+  .p-preview{height:620px}
+}
+@media (prefers-reduced-motion:reduce){
+  .step,.checks li,.resultado{animation:none}
+  #btn-copiar::after{display:none}
+  .pv-mail{transform:none!important}
+}
+.pv-mail.vacia .pv-frame iframe{opacity:0;pointer-events:none}
+.pv-mail.celebra .pv-frame,.pv-mail.celebra .pv-head{background:transparent;transition:background .4s}
+.pv-mail.celebra .pv-head{color:var(--niebla)}

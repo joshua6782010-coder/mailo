@@ -9,10 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="panel.css?v=4">
+<link rel="modulepreload" href="js/vendor/three.module.min.js">
 </head>
 <body class="panel-body">
+<canvas id="gl" aria-hidden="true"></canvas>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -31,6 +33,7 @@
   <a href="index.html" class="logo"><svg viewBox="0 0 120 120"><use href="#iso"/></svg><span>mailo</span></a>
   <span class="p-title">Panel · Email HTML</span>
   <span class="estado" id="estado">Conectando…</span>
+  <div class="p-prog" aria-hidden="true"><i id="p-prog"></i></div>
 </header>
 
 <main class="p-grid">
@@ -112,12 +115,19 @@
     </div>
     <div class="pv-mail">
       <div class="pv-head">
+        <span class="pv-av" aria-hidden="true">M</span>
         <div><b id="pv-from">Mailo</b><small id="pv-to">para: —</small></div>
         <div class="pv-subj" id="pv-subj">Sin asunto</div>
       </div>
       <div class="pv-frame" id="pv-frame">
         <iframe id="vista" title="Vista previa del correo" sandbox="allow-same-origin allow-popups"></iframe>
-        <div class="pv-empty" id="pv-empty">La vista previa aparecerá aquí</div>
+        <div class="pv-empty" id="pv-empty">
+          <div>
+            <p class="pv-e-tag">Vista previa</p>
+            <p class="pv-e-tit">Suelta tu HTML aquí</p>
+            <p class="pv-e-sub">o usa el paso 1 · también puedes probar con la plantilla de ejemplo</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -131,6 +141,7 @@
   </form>
 </dialog>
 
-<script src="panel.js" defer></script>
+<script src="panel.js?v=4" defer></script>
+<script type="module" src="fondo-panel.js?v=4"></script>
 </body>
 </html>
