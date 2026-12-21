@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=5">
 <link rel="stylesheet" href="panel.css?v=5">
-<link rel="stylesheet" href="parrilla.css?v=1">
+<link rel="stylesheet" href="parrilla.css?v=3">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
 </head>
 <body class="panel-body pr-body">
@@ -36,7 +36,11 @@
     <a href="panel.html">Envío</a>
     <a href="parrilla.html" aria-current="page">Parrilla</a>
   </nav>
-  <span class="estado outlook" id="pr-estado">Se guarda en este equipo</span>
+  <div class="pr-sesion">
+    <span class="estado outlook" id="pr-estado">Cargando…</span>
+    <button class="mini" id="pr-entrar" type="button" hidden>Administrar</button>
+    <button class="mini" id="pr-salir" type="button" hidden>Salir</button>
+  </div>
 </header>
 
 <main class="pr-main">
@@ -45,21 +49,18 @@
   <section class="pr-vacio" id="pr-vacio">
     <p class="pr-eyebrow">Parrilla de contenido</p>
     <h1 class="pr-h1">Tu mes de contenido,<br><span class="g">en una sola vista.</span></h1>
-    <p class="pr-lead">Arrastra el HTML de la parrilla. Mailo lee las publicaciones y las acomoda en calendario, por semana y por marca. También puedes ver el archivo original tal cual.</p>
+    <p class="pr-lead" id="pr-lead">Aquí verás la parrilla del mes en calendario, por semana y por marca, en cuanto se publique.</p>
 
-    <label class="pr-drop" id="pr-drop" tabindex="0">
+    <label class="pr-drop" id="pr-drop" tabindex="0" hidden>
       <input type="file" id="pr-archivo" accept=".html,.htm,text/html" hidden>
       <span class="pr-drop-ic" aria-hidden="true">
         <svg viewBox="0 0 48 48"><rect x="7" y="9" width="34" height="32" rx="7"/><path d="M7 19h34M16 5v8M32 5v8"/><path d="M24 25v10M19 30l5 5 5-5"/></svg>
       </span>
-      <strong>Arrastra tu parrilla .html</strong>
+      <strong>Sube la parrilla del mes (.html)</strong>
       <span>o haz clic para elegirla</span>
     </label>
 
-    <div class="pr-biblio" id="pr-biblio" hidden>
-      <p class="pr-label">Parrillas guardadas</p>
-      <ul id="pr-lista"></ul>
-    </div>
+    <p class="pr-cargando" id="pr-cargando">Buscando la parrilla publicada…</p>
   </section>
 
   <!-- ===== Con parrilla ===== -->
@@ -71,8 +72,9 @@
         <p class="pr-sub" id="pr-sub"></p>
       </div>
       <div class="pr-acc">
-        <button class="mini" id="pr-otra" type="button">Mis parrillas</button>
-        <button class="mini" id="pr-cambiar" type="button">Cargar otra</button>
+        <label class="pr-mesel"><span>Mes</span><select class="inp" id="pr-mes-sel" aria-label="Elegir mes"></select></label>
+        <button class="mini solo-admin" id="pr-cambiar" type="button" hidden>Subir o reemplazar</button>
+        <button class="mini solo-admin pr-peligro" id="pr-borrar" type="button" hidden>Eliminar</button>
       </div>
     </div>
 
@@ -118,13 +120,15 @@
     <label class="pr-m-est">
       <span>Estado</span>
       <select class="inp" id="m-estado"></select>
+      <small class="pr-m-ro" id="m-ro">Solo la administración puede cambiar el estado.</small>
     </label>
   </form>
 </dialog>
 
 <div class="pr-suelta" id="pr-suelta" aria-hidden="true"><span>Suelta la parrilla</span></div>
 
-<script src="parrilla.js?v=1" defer></script>
+<script type="module" src="nube.js?v=2"></script>
+<script src="parrilla.js?v=3" defer></script>
 <script type="module" src="fondo-parrilla.js?v=1"></script>
 </body>
 </html>

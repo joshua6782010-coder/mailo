@@ -183,3 +183,16 @@ body.arrastrando.con-parrilla .pr-suelta{opacity:1}
   .pr-vacio,.pr-vista,.pr-stat,.pr-modal[open]{animation:none}
 }
 .pr-modal{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+
+/* ---------- modo compartido ---------- */
+.pr-sesion{display:flex;align-items:center;gap:8px;margin-left:auto}
+.p-top .pr-sesion .mini{padding:7px 12px;font-size:12px}
+.pr-cargando{margin-top:34px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--gris)}
+.pr-mesel{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gris)}
+.pr-mesel select{height:38px;padding:0 12px;font-size:13px;text-transform:capitalize;min-width:170px}
+.pr-mesel select option{background:#0E1030}
+.pr-peligro:hover{color:#FF5C7A;border-color:rgba(255,92,122,.45)}
+.pr-m-est select:disabled{opacity:.7;cursor:not-allowed}
+.pr-m-ro{font-size:12px;color:var(--gris)}
+body.es-admin .pr-estado-admin{display:inline}
+@media (max-width:760px){.pr-acc{flex-wrap:wrap}.pr-mesel select{min-width:0}}

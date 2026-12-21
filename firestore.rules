@@ -1,0 +1,21 @@
+rules_version = '2';
+// Mailo · parrillas: cualquiera con el enlace las lee; solo la administración escribe.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esAdmin() {
+      return request.auth != null && request.auth.uid in ['FQvCajH5NTS4WsTu5u1nvYIUbuz1'];
+    }
+    match /parrillas/{mes} {
+      allow read: if true;
+      allow write: if esAdmin();
+      match /partes/{parte} {
+        allow read: if true;
+        allow write: if esAdmin();
+      }
+    }
+    // todo lo demás, cerrado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

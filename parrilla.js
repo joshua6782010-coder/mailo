@@ -17,16 +17,10 @@
   const CAMPOS = [['audience', 'Audiencia'], ['objective', 'Objetivo'], ['brief', 'Brief'], ['cta', 'Llamado a la acción'], ['check', 'Antes de producir'], ['copy', 'Copy'], ['hashtags', 'Hashtags'], ['notes', 'Notas']];
   const OCULTOS = new Set(['id', 'brand', 'bi', 'date', 'day', 'week', 'phase', 'format', 'title', 'focus']);
 
-  /* ---------------- almacenamiento local (IndexedDB) ---------------- */
-  const db = new Promise((ok, mal) => {
-    const r = indexedDB.open('mailo-parrillas', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('parrillas', { keyPath: 'id' });
-    r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
-  });
-  const tx = async (modo, fn) => { const d = await db; return new Promise((ok, mal) => { const t = d.transaction('parrillas', modo); const st = t.objectStore('parrillas'); const r = fn(st); t.oncomplete = () => ok(r?.result); t.onerror = () => mal(t.error); }); };
-  const guardar = p => tx('readwrite', st => st.put(p));
-  const leerTodo = () => tx('readonly', st => st.getAll());
-  const borrar = id => tx('readwrite', st => st.delete(id));
+  /* ---------------- nube (Firebase, ver nube.js) ---------------- */
+  const nube = () => window.MailoNube ? Promise.resolve(window.MailoNube)
+    : new Promise((ok, mal) => { addEventListener('nube-lista', () => ok(window.MailoNube), { once: true }); setTimeout(() => mal(new Error('sin conexión')), 15000); });
+  let esAdmin = false, meses = [], dejarDeOir = null;
 
   /* ---------------- lectura del archivo ---------------- */
   // devuelve el texto literal de "nombre = [ … ]" respetando comillas
@@ -69,6 +63,7 @@
       nombre: nombreArchivo,
       titulo: (doc.title || h1 || nombreArchivo).split('·')[0].trim() || nombreArchivo,
       sub: [doc.title.split('·').slice(1).join('·').trim(), h1].filter(Boolean).join(' — '),
+      mesDetectado: !!mm,
       mes: mm ? MESES.indexOf(mm[1]) : hoy.getMonth(),
       anio: mm ? +mm[2] : hoy.getFullYear(),
       posts: posts ? posts.map(normalizar) : null,
@@ -96,34 +91,52 @@
   const colorMarca = b => { const ms = marcasDe(), i = ms.indexOf(b); return (P.colores && P.colores[i] && P.colores.length === ms.length) ? P.colores[i] : PALETA[(i < 0 ? 0 : i) % PALETA.length]; };
   const diaNum = p => { const d = String(p.date); const iso = /^\d{4}-\d{2}-(\d{2})/.exec(d); return iso ? +iso[1] : parseInt(d, 10); };
 
-  /* ---------------- carga ---------------- */
+  /* ---------------- subir (solo administración) ---------------- */
+  const idMes = (anio, mes) => `${anio}-${String(mes + 1).padStart(2, '0')}`;
+  const nomMes = id => { const [a, m] = id.split('-'); return `${MESES[+m - 1]} ${a}`; };
   const abrirArchivo = async f => {
-    if (!f) return;
+    if (!f || !esAdmin) return;
     if (!/\.html?$/i.test(f.name) && f.type !== 'text/html') return aviso('Ese archivo no es HTML.');
-    const html = await f.text();
-    const datos = analizar(html, f.name);
-    const existentes = await leerTodo();
-    const previa = existentes.find(x => x.nombre === f.name);
-    P = { id: previa?.id || 'p' + Date.now(), estados: previa?.estados || {}, fecha: Date.now(), ...datos };
-    try { await guardar(P); } catch { aviso('No se pudo guardar en este equipo; se muestra solo por ahora.'); }
-    mostrar();
+    const datos = analizar(await f.text(), f.name);
+    if (!datos.mesDetectado) {
+      const r = prompt('No encontré el mes en el archivo. ¿De qué mes es? (formato AAAA-MM, ej. 2027-01)', idMes(datos.anio, datos.mes));
+      const m = /^(20\d\d)-(\d{2})$/.exec(r || ''); if (!m) return;
+      datos.anio = +m[1]; datos.mes = +m[2] - 1;
+    }
+    const id = idMes(datos.anio, datos.mes);
+    const previa = meses.find(x => x.id === id);
+    if (previa && !confirm(`Ya hay una parrilla de ${nomMes(id)}. ¿Reemplazarla por «${f.name}»?\nLos estados se conservan en las publicaciones con el mismo código.`)) return;
+    aviso('Subiendo…', 0);
+    try {
+      const n = await nube();
+      await n.guardar({ ...datos, id, estados: previa?.estados || {} });
+      meses = await n.listar();
+      await abrirMes(id);
+      aviso('Publicada ✓ Ya la ve todo el equipo');
+    } catch (e) { console.error(e); aviso('No se pudo subir: ' + (e.code || e.message)); }
   };
-  const aviso = t => { const e = $('#pr-estado'); e.textContent = t; e.classList.add('aviso'); setTimeout(() => { e.textContent = 'Se guarda en este equipo'; e.classList.remove('aviso'); }, 4000); };
+  const textoEstado = () => esAdmin ? 'Administración' : 'Solo lectura';
+  let tAviso;
+  const aviso = (t, ms = 4000) => { const e = $('#pr-estado'); clearTimeout(tAviso); e.textContent = t; e.classList.add('aviso'); if (ms) tAviso = setTimeout(() => { e.textContent = textoEstado(); e.classList.remove('aviso'); }, ms); };
 
-  /* ---------------- biblioteca ---------------- */
-  const pintarBiblio = async () => {
-    const todas = (await leerTodo()).sort((a, b) => b.fecha - a.fecha);
-    $('#pr-biblio').hidden = !todas.length;
-    $('#pr-lista').innerHTML = todas.map(p => {
-      const n = p.posts?.length;
-      return `<li><button class="pr-item" data-abrir="${esc(p.id)}"><b>${esc(p.titulo)}</b><small>${esc(p.nombre)} · ${n ? n + ' publicaciones' : 'solo original'} · ${new Date(p.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</small></button><button class="pr-del" data-borrar="${esc(p.id)}" aria-label="Quitar ${esc(p.titulo)}">×</button></li>`;
-    }).join('');
+  /* ---------------- abrir un mes publicado ---------------- */
+  const pintarMeses = () => {
+    $('#pr-mes-sel').innerHTML = meses.map(m => `<option value="${esc(m.id)}">${esc(nomMes(m.id))}</option>`).join('');
+    if (P) $('#pr-mes-sel').value = P.id;
   };
-  $('#pr-lista').addEventListener('click', async e => {
-    const a = e.target.closest('[data-abrir]'), b = e.target.closest('[data-borrar]');
-    if (a) { P = (await leerTodo()).find(x => x.id === a.dataset.abrir); P.fecha = Date.now(); guardar(P); mostrar(); }
-    if (b && confirm('¿Quitar esta parrilla de este equipo?')) { await borrar(b.dataset.borrar); pintarBiblio(); }
-  });
+  $('#pr-mes-sel').onchange = e => abrirMes(e.target.value);
+  const abrirMes = async id => {
+    const n = await nube();
+    const datos = await n.cargar(id); if (!datos) return;
+    P = datos; pintarMeses(); mostrar();
+    if (dejarDeOir) dejarDeOir();
+    dejarDeOir = n.escuchar(id, d => { // cambios de otros, en vivo
+      if (!P || P.id !== id) return;
+      const reemplazo = (d.version || 0) !== (P.version || 0); // solo cambia al subir otra parrilla
+      if (reemplazo) { abrirMes(id); return; }
+      P.estados = d.estados || {}; pintar();
+    });
+  };
 
   /* ---------------- vista ---------------- */
   const mostrar = () => {
@@ -133,7 +146,7 @@
     $('#pr-archivo-nom').textContent = P.nombre;
     $('#pr-titulo').textContent = P.titulo;
     $('#pr-sub').textContent = P.sub || '';
-    $('#pr-iframe').srcdoc = P.html;
+    $('#pr-iframe').srcdoc = ''; P._htmlCargado = false;
     const conDatos = !!P.posts;
     $$('.pr-seg [data-v]').forEach(b => { if (b.dataset.v !== 'orig') b.hidden = !conDatos; });
     if (!conDatos) { cambiarVista('orig'); $('#pr-stats').innerHTML = `<div class="pr-nota">No encontré las publicaciones dentro de este archivo, así que se muestra tal cual.</div>`; $('#pr-filtros').hidden = true; $('#pr-marcas').innerHTML = ''; $('#pr-cuenta').textContent = ''; return; }
@@ -142,9 +155,21 @@
     cambiarVista(vista === 'orig' ? 'cal' : vista);
     window.scrollTo({ top: 0 });
   };
-  const volver = () => { $('#pr-vista').hidden = true; $('#pr-vacio').hidden = false; document.body.classList.remove('con-parrilla'); P = null; pintarBiblio(); };
-  $('#pr-otra').onclick = volver;
+  const vacio = () => {
+    $('#pr-vista').hidden = true; $('#pr-vacio').hidden = false; document.body.classList.remove('con-parrilla'); P = null;
+    $('#pr-cargando').hidden = true;
+    $('#pr-lead').textContent = esAdmin ? 'Sube el HTML de la parrilla del mes. En cuanto lo subas, todo el equipo la verá en calendario, por semana y por marca.' : 'Aún no hay una parrilla publicada. En cuanto la administración la suba, aparecerá aquí.';
+  };
   $('#pr-cambiar').onclick = () => $('#pr-archivo').click();
+  $('#pr-borrar').onclick = async () => {
+    if (!P || !esAdmin || !confirm(`¿Eliminar la parrilla de ${nomMes(P.id)}? Nadie podrá verla después.`)) return;
+    try { const n = await nube(); await n.borrar(P.id); meses = await n.listar(); if (meses.length) abrirMes(meses[0].id); else vacio(); aviso('Eliminada'); }
+    catch (e) { aviso('No se pudo eliminar: ' + (e.code || e.message)); }
+  };
+  const cargarOriginal = async () => {
+    if (!P || P._htmlCargado) return; P._htmlCargado = true;
+    try { $('#pr-iframe').srcdoc = await (await nube()).html(P.id, P.nHtml || 0); } catch { P._htmlCargado = false; aviso('No se pudo cargar el original'); }
+  };
 
   const opciones = (sel, vals, etiqueta = v => v) => { const s = $(sel), primero = s.options[0].outerHTML; s.innerHTML = primero + vals.map(v => `<option value="${esc(v)}">${esc(etiqueta(v))}</option>`).join(''); };
   const llenarFiltros = () => {
@@ -224,7 +249,7 @@
   };
 
   const cambiarVista = v => {
-    vista = v;
+    vista = v; if (v === 'orig') cargarOriginal();
     $$('.pr-seg [data-v]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
     $('#pr-cal').hidden = v !== 'cal'; $('#pr-sem').hidden = v !== 'sem'; $('#pr-orig').hidden = v !== 'orig';
     const conFiltros = v !== 'orig' && !!P?.posts;
@@ -244,9 +269,14 @@
     const extra = Object.keys(actual).filter(k => !OCULTOS.has(k) && !CAMPOS.some(([c]) => c === k) && typeof actual[k] !== 'object');
     $('#m-campos').innerHTML = [...CAMPOS, ...extra.map(k => [k, k])].filter(([k]) => actual[k]).map(([k, l]) => `<div class="pr-m-bl"><h4>${esc(l)}</h4><p>${esc(actual[k])}</p></div>`).join('');
     $('#m-estado').value = estadoDe(actual);
+    $('#m-estado').disabled = !esAdmin; $('#m-ro').hidden = esAdmin;
     $('#pr-modal').showModal();
   });
-  $('#m-estado').onchange = async e => { P.estados = { ...P.estados, [actual.id]: e.target.value }; try { await guardar(P); } catch { } pintar(); };
+  $('#m-estado').onchange = async e => {
+    if (!esAdmin) return;
+    P.estados = { ...P.estados, [actual.id]: e.target.value }; pintar();
+    try { await (await nube()).estado(P.id, actual.id, e.target.value); } catch (err) { aviso('No se guardó el estado: ' + (err.code || err.message)); }
+  };
   $('#pr-modal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
   /* ---------------- arrastrar y soltar ---------------- */
@@ -257,13 +287,30 @@
   drop.addEventListener('pointermove', e => { const r = drop.getBoundingClientRect(); drop.style.setProperty('--mx', `${e.clientX - r.left}px`); drop.style.setProperty('--my', `${e.clientY - r.top}px`); });
   let arr = 0;
   const conArchivo = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  document.addEventListener('dragenter', e => { if (!conArchivo(e)) return; e.preventDefault(); if (arr++ === 0) { document.body.classList.add('arrastrando'); window.MailoFondo?.estado('atrae'); } });
-  document.addEventListener('dragover', e => { if (conArchivo(e)) e.preventDefault(); });
+  document.addEventListener('dragenter', e => { if (!conArchivo(e) || !esAdmin) return; e.preventDefault(); if (arr++ === 0) { document.body.classList.add('arrastrando'); window.MailoFondo?.estado('atrae'); } });
+  document.addEventListener('dragover', e => { if (conArchivo(e) && esAdmin) e.preventDefault(); });
   const fin = () => { arr = 0; document.body.classList.remove('arrastrando'); window.MailoFondo?.estado('base'); };
   document.addEventListener('dragleave', e => { if (conArchivo(e) && --arr <= 0) fin(); });
-  document.addEventListener('drop', e => { if (!conArchivo(e)) return; e.preventDefault(); fin(); abrirArchivo(e.dataTransfer.files[0]); });
+  document.addEventListener('drop', e => { if (!conArchivo(e) || !esAdmin) return; e.preventDefault(); fin(); abrirArchivo(e.dataTransfer.files[0]); });
 
-  /* ---------------- inicio: abre la última parrilla ---------------- */
-  leerTodo().then(t => { t.sort((a, b) => b.fecha - a.fecha); if (t[0]) { P = t[0]; mostrar(); } else pintarBiblio(); }).catch(() => pintarBiblio());
-  window.__parrilla = { analizar, abrirArchivo };
+  /* ---------------- inicio ---------------- */
+  $('#pr-entrar').onclick = async () => { try { await (await nube()).entrar(); } catch (e) { if (e.code !== 'auth/popup-closed-by-user') aviso('No se pudo entrar: ' + (e.code || e.message)); } };
+  $('#pr-salir').onclick = async () => (await nube()).salir();
+  const aplicarSesion = ({ usuario, admin }) => {
+    esAdmin = admin;
+    document.body.classList.toggle('es-admin', admin);
+    $$('.solo-admin').forEach(b => b.hidden = !admin);
+    $('#pr-drop').hidden = !admin;
+    $('#pr-entrar').hidden = !!usuario; $('#pr-salir').hidden = !usuario;
+    $('#pr-estado').textContent = usuario && !admin ? 'Esta cuenta no administra' : textoEstado();
+    if (!P && listo) vacio(); // actualiza el texto del estado vacío
+  };
+  let listo = false;
+  nube().then(async n => {
+    if (!n.configurada) { $('#pr-cargando').textContent = 'Falta conectar Mailo con Firebase.'; $('#pr-estado').textContent = 'Sin conexión'; return; }
+    n.alCambiarSesion(aplicarSesion);
+    meses = await n.listar(); listo = true;
+    if (meses.length) await abrirMes(meses[0].id); else vacio();
+  }).catch(e => { console.error(e); $('#pr-cargando').textContent = 'No se pudo conectar. Revisa tu internet y recarga la página.'; $('#pr-estado').textContent = 'Sin conexión'; });
+  window.__parrilla = { analizar, abrirArchivo, abrirMes };
 })();
