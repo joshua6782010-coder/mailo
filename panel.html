@@ -9,8 +9,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
-<link rel="stylesheet" href="panel.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="panel.css?v=5">
+<link rel="stylesheet" href="parrilla.css?v=1">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
 </head>
 <body class="panel-body">
@@ -31,7 +32,10 @@
 
 <header class="p-top">
   <a href="index.html" class="logo"><svg viewBox="0 0 120 120"><use href="#iso"/></svg><span>mailo</span></a>
-  <span class="p-title">Panel · Email HTML</span>
+  <nav class="p-nav" aria-label="Secciones">
+    <a href="panel.html" aria-current="page">Envío</a>
+    <a href="parrilla.html">Parrilla</a>
+  </nav>
   <span class="estado" id="estado">Conectando…</span>
   <div class="p-prog" aria-hidden="true"><i id="p-prog"></i></div>
 </header>

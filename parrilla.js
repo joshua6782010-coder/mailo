@@ -1,0 +1,269 @@
+/* =========================================================
+   Mailo · Parrilla de contenido
+   Lee el HTML de una parrilla (const posts=[…]) y la muestra en
+   calendario, por semanas y como original. Todo queda en este equipo
+   (IndexedDB); nada se sube a ningún servidor.
+   ========================================================= */
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const ESTADOS = ['Pendiente', 'En producción', 'En revisión', 'Autorizado', 'Programado', 'Publicado'];
+  const COLOR_EST = { 'Pendiente': '#8A90B8', 'En producción': '#4F7BFF', 'En revisión': '#FFB547', 'Autorizado': '#22D3EE', 'Programado': '#7B4DFF', 'Publicado': '#C6FF3D' };
+  const PALETA = ['#4F7BFF', '#22D3EE', '#C6FF3D', '#7B4DFF', '#FF8A5C', '#FFB547', '#FF5CA8', '#3DDC97'];
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  // campos que se muestran en el detalle, en este orden (los demás van al final)
+  const CAMPOS = [['audience', 'Audiencia'], ['objective', 'Objetivo'], ['brief', 'Brief'], ['cta', 'Llamado a la acción'], ['check', 'Antes de producir'], ['copy', 'Copy'], ['hashtags', 'Hashtags'], ['notes', 'Notas']];
+  const OCULTOS = new Set(['id', 'brand', 'bi', 'date', 'day', 'week', 'phase', 'format', 'title', 'focus']);
+
+  /* ---------------- almacenamiento local (IndexedDB) ---------------- */
+  const db = new Promise((ok, mal) => {
+    const r = indexedDB.open('mailo-parrillas', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('parrillas', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+  });
+  const tx = async (modo, fn) => { const d = await db; return new Promise((ok, mal) => { const t = d.transaction('parrillas', modo); const st = t.objectStore('parrillas'); const r = fn(st); t.oncomplete = () => ok(r?.result); t.onerror = () => mal(t.error); }); };
+  const guardar = p => tx('readwrite', st => st.put(p));
+  const leerTodo = () => tx('readonly', st => st.getAll());
+  const borrar = id => tx('readwrite', st => st.delete(id));
+
+  /* ---------------- lectura del archivo ---------------- */
+  // devuelve el texto literal de "nombre = [ … ]" respetando comillas
+  const literal = (src, nombre) => {
+    const m = new RegExp('\\b' + nombre + '\\s*=\\s*\\[').exec(src);
+    if (!m) return null;
+    let i = m.index + m[0].length - 1, prof = 0, q = null;
+    for (let j = i; j < src.length; j++) {
+      const c = src[j];
+      if (q) { if (c === '\\') j++; else if (c === q) q = null; continue; }
+      if (c === '"' || c === "'" || c === '`') q = c;
+      else if (c === '[' || c === '{') prof++;
+      else if ((c === ']' || c === '}') && --prof === 0) return src.slice(i, j + 1);
+    }
+    return null;
+  };
+  const arreglo = (src, nombre) => {
+    const t = literal(src, nombre); if (!t) return null;
+    try { return JSON.parse(t); } catch { }
+    try { return JSON.parse(t.replace(/'((?:[^'\\]|\\.)*)'/g, (_, x) => JSON.stringify(x.replace(/\\'/g, "'")))); } catch { return null; }
+  };
+  const limpiarHtml = html => html.replace(/<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?(__CF\$cv\$params|\/cdn-cgi\/)[\s\S]*?<\/script>/gi, '');
+
+  const analizar = (html, nombreArchivo) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html'); // no ejecuta scripts
+    let posts = null;
+    for (const n of ['posts', 'publicaciones', 'piezas', 'items', 'data']) {
+      const a = arreglo(html, n);
+      if (Array.isArray(a) && a.length && typeof a[0] === 'object' && ('title' in a[0] || 'titulo' in a[0])) { posts = a; break; }
+    }
+    const marcas = arreglo(html, 'brands') || arreglo(html, 'marcas');
+    const logos = (arreglo(html, 'logos') || []).filter(x => typeof x === 'string' && /^(data:image\/|https:\/\/)/.test(x));
+    const colores = arreglo(html, 'colors') || arreglo(html, 'colores');
+    const texto = (doc.title + ' ' + (doc.body?.textContent || '')).toLowerCase();
+    const mm = new RegExp('(' + MESES.join('|') + ')\\s*(?:de\\s*|·\\s*)?(20\\d\\d)').exec(texto);
+    const hoy = new Date();
+    doc.querySelectorAll('br').forEach(b => b.replaceWith(' '));
+    const h1 = doc.querySelector('h1')?.textContent.trim().replace(/\s+/g, ' ');
+    return {
+      nombre: nombreArchivo,
+      titulo: (doc.title || h1 || nombreArchivo).split('·')[0].trim() || nombreArchivo,
+      sub: [doc.title.split('·').slice(1).join('·').trim(), h1].filter(Boolean).join(' — '),
+      mes: mm ? MESES.indexOf(mm[1]) : hoy.getMonth(),
+      anio: mm ? +mm[2] : hoy.getFullYear(),
+      posts: posts ? posts.map(normalizar) : null,
+      marcas: Array.isArray(marcas) ? marcas : null, logos, colores: Array.isArray(colores) ? colores : null,
+      html: limpiarHtml(html)
+    };
+  };
+  const normalizar = p => ({
+    ...p,
+    id: p.id ?? p.codigo ?? Math.random().toString(36).slice(2, 8),
+    title: p.title ?? p.titulo ?? '',
+    brand: p.brand ?? p.marca ?? '',
+    format: p.format ?? p.formato ?? '',
+    focus: p.focus ?? p.enfoque ?? '',
+    phase: p.phase ?? p.fase ?? '',
+    date: p.date ?? p.dia ?? p.fecha ?? '',
+    week: p.week ?? p.semana ?? ''
+  });
+
+  /* ---------------- estado ---------------- */
+  let P = null;                 // parrilla abierta
+  let vista = 'cal', marca = '';
+  const estadoDe = p => P.estados?.[p.id] || 'Pendiente';
+  const marcasDe = () => P.marcas || [...new Set(P.posts.map(p => p.brand))];
+  const colorMarca = b => { const ms = marcasDe(), i = ms.indexOf(b); return (P.colores && P.colores[i] && P.colores.length === ms.length) ? P.colores[i] : PALETA[(i < 0 ? 0 : i) % PALETA.length]; };
+  const diaNum = p => { const d = String(p.date); const iso = /^\d{4}-\d{2}-(\d{2})/.exec(d); return iso ? +iso[1] : parseInt(d, 10); };
+
+  /* ---------------- carga ---------------- */
+  const abrirArchivo = async f => {
+    if (!f) return;
+    if (!/\.html?$/i.test(f.name) && f.type !== 'text/html') return aviso('Ese archivo no es HTML.');
+    const html = await f.text();
+    const datos = analizar(html, f.name);
+    const existentes = await leerTodo();
+    const previa = existentes.find(x => x.nombre === f.name);
+    P = { id: previa?.id || 'p' + Date.now(), estados: previa?.estados || {}, fecha: Date.now(), ...datos };
+    try { await guardar(P); } catch { aviso('No se pudo guardar en este equipo; se muestra solo por ahora.'); }
+    mostrar();
+  };
+  const aviso = t => { const e = $('#pr-estado'); e.textContent = t; e.classList.add('aviso'); setTimeout(() => { e.textContent = 'Se guarda en este equipo'; e.classList.remove('aviso'); }, 4000); };
+
+  /* ---------------- biblioteca ---------------- */
+  const pintarBiblio = async () => {
+    const todas = (await leerTodo()).sort((a, b) => b.fecha - a.fecha);
+    $('#pr-biblio').hidden = !todas.length;
+    $('#pr-lista').innerHTML = todas.map(p => {
+      const n = p.posts?.length;
+      return `<li><button class="pr-item" data-abrir="${esc(p.id)}"><b>${esc(p.titulo)}</b><small>${esc(p.nombre)} · ${n ? n + ' publicaciones' : 'solo original'} · ${new Date(p.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</small></button><button class="pr-del" data-borrar="${esc(p.id)}" aria-label="Quitar ${esc(p.titulo)}">×</button></li>`;
+    }).join('');
+  };
+  $('#pr-lista').addEventListener('click', async e => {
+    const a = e.target.closest('[data-abrir]'), b = e.target.closest('[data-borrar]');
+    if (a) { P = (await leerTodo()).find(x => x.id === a.dataset.abrir); P.fecha = Date.now(); guardar(P); mostrar(); }
+    if (b && confirm('¿Quitar esta parrilla de este equipo?')) { await borrar(b.dataset.borrar); pintarBiblio(); }
+  });
+
+  /* ---------------- vista ---------------- */
+  const mostrar = () => {
+    $('#pr-vacio').hidden = true; $('#pr-vista').hidden = false;
+    document.body.classList.add('con-parrilla');
+    marca = '';
+    $('#pr-archivo-nom').textContent = P.nombre;
+    $('#pr-titulo').textContent = P.titulo;
+    $('#pr-sub').textContent = P.sub || '';
+    $('#pr-iframe').srcdoc = P.html;
+    const conDatos = !!P.posts;
+    $$('.pr-seg [data-v]').forEach(b => { if (b.dataset.v !== 'orig') b.hidden = !conDatos; });
+    if (!conDatos) { cambiarVista('orig'); $('#pr-stats').innerHTML = `<div class="pr-nota">No encontré las publicaciones dentro de este archivo, así que se muestra tal cual.</div>`; $('#pr-filtros').hidden = true; $('#pr-marcas').innerHTML = ''; $('#pr-cuenta').textContent = ''; return; }
+    $('#pr-filtros').hidden = false;
+    llenarFiltros(); pintarMarcas(); pintar();
+    cambiarVista(vista === 'orig' ? 'cal' : vista);
+    window.scrollTo({ top: 0 });
+  };
+  const volver = () => { $('#pr-vista').hidden = true; $('#pr-vacio').hidden = false; document.body.classList.remove('con-parrilla'); P = null; pintarBiblio(); };
+  $('#pr-otra').onclick = volver;
+  $('#pr-cambiar').onclick = () => $('#pr-archivo').click();
+
+  const opciones = (sel, vals, etiqueta = v => v) => { const s = $(sel), primero = s.options[0].outerHTML; s.innerHTML = primero + vals.map(v => `<option value="${esc(v)}">${esc(etiqueta(v))}</option>`).join(''); };
+  const llenarFiltros = () => {
+    const u = k => [...new Set(P.posts.map(p => p[k]).filter(v => v !== '' && v != null))];
+    opciones('#f-sem', u('week').sort((a, b) => a - b), w => 'Semana ' + String(w).padStart(2, '0'));
+    opciones('#f-fmt', u('format').sort());
+    opciones('#f-enf', u('focus'));
+    opciones('#f-est', ESTADOS);
+    ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).value = '');
+  };
+  const pintarMarcas = () => {
+    const ms = marcasDe();
+    $('#pr-marcas').innerHTML = `<button class="pr-chip ${!marca ? 'on' : ''}" data-m="">Todas</button>` + ms.map((b, i) =>
+      `<button class="pr-chip ${marca === b ? 'on' : ''}" data-m="${esc(b)}" style="--c:${colorMarca(b)}" title="${esc(b)}">${P.logos[i] ? `<img src="${esc(P.logos[i])}" alt="">` : ''}<span>${esc(b)}</span></button>`).join('');
+  };
+  $('#pr-marcas').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; marca = b.dataset.m; pintarMarcas(); pintar(); });
+
+  const filtrados = () => {
+    const q = $('#f-q').value.trim().toLowerCase(), w = $('#f-sem').value, f = $('#f-fmt').value, t = $('#f-enf').value, s = $('#f-est').value;
+    return P.posts.filter(p => (!marca || p.brand === marca) && (!w || String(p.week) === w) && (!f || p.format === f) && (!t || p.focus === t) && (!s || estadoDe(p) === s)
+      && (!q || Object.values(p).join(' ').toLowerCase().includes(q)));
+  };
+  ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).addEventListener(s === '#f-q' ? 'input' : 'change', () => pintar()));
+  $('#f-limpiar').onclick = () => { ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).value = ''); marca = ''; pintarMarcas(); pintar(); };
+
+  const pintarStats = () => {
+    const ps = P.posts, ms = marcasDe();
+    const cuenta = k => ps.reduce((o, p) => (o[p[k]] = (o[p[k]] || 0) + 1, o), {});
+    const enf = Object.entries(cuenta('focus')).filter(([k]) => k);
+    const pub = ps.filter(p => ['Programado', 'Publicado'].includes(estadoDe(p))).length;
+    const listos = ps.filter(p => estadoDe(p) !== 'Pendiente').length;
+    $('#pr-stats').innerHTML = [
+      [ps.length, 'publicaciones'],
+      [ms.length, ms.length === 1 ? 'marca' : 'marcas'],
+      ...enf.slice(0, 2).map(([k, v]) => [v, k]),
+      [`${pub}<small>/${ps.length}</small>`, 'programadas o publicadas', Math.round(pub / ps.length * 100)]
+    ].map(([n, l, pct]) => `<div class="pr-stat"><strong>${n}</strong><span>${esc(l)}</span>${pct != null ? `<i class="pr-bar"><b style="width:${pct}%"></b></i>` : ''}</div>`).join('')
+      + `<div class="pr-stat pr-stat-est">${ESTADOS.map(e => { const n = ps.filter(p => estadoDe(p) === e).length; return n ? `<span title="${e}"><i style="background:${COLOR_EST[e]}"></i>${e} · ${n}</span>` : ''; }).join('')}<em>${listos} en marcha</em></div>`;
+  };
+
+  const tarjeta = (p, mini) => {
+    const est = estadoDe(p);
+    return mini
+      ? `<button class="pr-pz" data-id="${esc(p.id)}" style="--c:${colorMarca(p.brand)}"><span class="pr-pz-m">${esc(p.brand)} · ${esc(p.format)}</span><span class="pr-pz-t">${esc(p.title)}</span><i class="pr-dot" style="background:${COLOR_EST[est]}" title="${esc(est)}"></i></button>`
+      : `<button class="pr-card" data-id="${esc(p.id)}" style="--c:${colorMarca(p.brand)}">
+          <span class="pr-card-top"><span class="pr-fecha">${esc(p.day || '')} ${esc(p.date)}</span><span class="pr-pills">${p.focus ? `<span class="pr-pill ${/venta/i.test(p.focus) ? 'venta' : ''}">${esc(p.focus)}</span>` : ''}<span class="pr-pill">${esc(p.format)}</span></span></span>
+          <span class="pr-card-m">${esc(p.brand)}</span>
+          <span class="pr-card-t">${esc(p.title)}</span>
+          <span class="pr-card-pie"><span><i class="pr-dot" style="background:${COLOR_EST[est]}"></i>${esc(est)}</span><span class="pr-ver">Ver detalle →</span></span>
+        </button>`;
+  };
+
+  const pintar = () => {
+    if (!P?.posts) return;
+    const lista = filtrados();
+    $('#pr-cuenta').textContent = `${lista.length} de ${P.posts.length} publicaciones`;
+    pintarStats();
+    // calendario del mes
+    const primero = new Date(P.anio, P.mes, 1), dias = new Date(P.anio, P.mes + 1, 0).getDate();
+    const hueco = (primero.getDay() + 6) % 7, hoy = new Date();
+    let celdas = DIAS.map(d => `<div class="pr-dsem">${d}</div>`).join('');
+    for (let i = 0; i < hueco; i++) celdas += '<div class="pr-dia fuera"></div>';
+    for (let d = 1; d <= dias; d++) {
+      const del = lista.filter(p => diaNum(p) === d);
+      const fin = [5, 6].includes((hueco + d - 1) % 7);
+      const esHoy = hoy.getFullYear() === P.anio && hoy.getMonth() === P.mes && hoy.getDate() === d;
+      celdas += `<div class="pr-dia ${fin ? 'fin' : ''} ${del.length ? 'con' : 'sin'} ${esHoy ? 'hoy' : ''}"><span class="pr-dn">${d}<small>${DIAS[(hueco + d - 1) % 7]}</small></span>${del.map(p => tarjeta(p, true)).join('')}</div>`;
+    }
+    $('#pr-cal').innerHTML = `<p class="pr-mes">${MESES[P.mes]} ${P.anio}</p><div class="pr-grid-cal">${celdas}</div>`;
+    // semanas
+    const semanas = [...new Set(lista.map(p => p.week))].sort((a, b) => a - b);
+    $('#pr-sem').innerHTML = lista.length ? semanas.map(w => {
+      const g = lista.filter(p => p.week === w).sort((a, b) => diaNum(a) - diaNum(b));
+      const ds = g.map(diaNum).filter(n => !isNaN(n)), fase = g.find(p => p.phase)?.phase || '';
+      return `<div class="pr-semana"><span class="pr-wn">Semana ${String(w).padStart(2, '0')}</span><span class="pr-wt">${esc(fase)}</span><span class="pr-ln"></span><span class="pr-wr">${ds.length ? String(Math.min(...ds)).padStart(2, '0') + ' — ' + String(Math.max(...ds)).padStart(2, '0') + ' ' + MESES[P.mes].slice(0, 3) : ''}</span></div><div class="pr-cards">${g.map(p => tarjeta(p)).join('')}</div>`;
+    }).join('') : '<p class="pr-nada">No hay publicaciones con esos filtros.</p>';
+  };
+
+  const cambiarVista = v => {
+    vista = v;
+    $$('.pr-seg [data-v]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+    $('#pr-cal').hidden = v !== 'cal'; $('#pr-sem').hidden = v !== 'sem'; $('#pr-orig').hidden = v !== 'orig';
+    const conFiltros = v !== 'orig' && !!P?.posts;
+    $('#pr-filtros').hidden = !conFiltros; $('#pr-cuenta').hidden = !conFiltros; $('#pr-marcas').style.visibility = conFiltros ? '' : 'hidden';
+  };
+  $('.pr-seg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) cambiarVista(b.dataset.v); });
+
+  /* ---------------- detalle ---------------- */
+  let actual = null;
+  $('#m-estado').innerHTML = ESTADOS.map(e => `<option>${e}</option>`).join('');
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-id]'); if (!c || !P?.posts) return;
+    actual = P.posts.find(p => String(p.id) === c.dataset.id); if (!actual) return;
+    $('#m-id').innerHTML = `<i style="background:${colorMarca(actual.brand)}"></i>${esc(actual.brand)} / ${esc(actual.id)}`;
+    $('#m-titulo').textContent = actual.title;
+    $('#m-meta').innerHTML = [`${actual.day || ''} ${actual.date} ${MESES[P.mes].slice(0, 3)} ${P.anio}`, actual.format, actual.focus, actual.phase].filter(x => String(x).trim()).map(x => `<span class="pr-pill">${esc(x)}</span>`).join('');
+    const extra = Object.keys(actual).filter(k => !OCULTOS.has(k) && !CAMPOS.some(([c]) => c === k) && typeof actual[k] !== 'object');
+    $('#m-campos').innerHTML = [...CAMPOS, ...extra.map(k => [k, k])].filter(([k]) => actual[k]).map(([k, l]) => `<div class="pr-m-bl"><h4>${esc(l)}</h4><p>${esc(actual[k])}</p></div>`).join('');
+    $('#m-estado').value = estadoDe(actual);
+    $('#pr-modal').showModal();
+  });
+  $('#m-estado').onchange = async e => { P.estados = { ...P.estados, [actual.id]: e.target.value }; try { await guardar(P); } catch { } pintar(); };
+  $('#pr-modal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+  /* ---------------- arrastrar y soltar ---------------- */
+  const input = $('#pr-archivo');
+  input.addEventListener('change', () => { abrirArchivo(input.files[0]); input.value = ''; });
+  const drop = $('#pr-drop');
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  drop.addEventListener('pointermove', e => { const r = drop.getBoundingClientRect(); drop.style.setProperty('--mx', `${e.clientX - r.left}px`); drop.style.setProperty('--my', `${e.clientY - r.top}px`); });
+  let arr = 0;
+  const conArchivo = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (!conArchivo(e)) return; e.preventDefault(); if (arr++ === 0) { document.body.classList.add('arrastrando'); window.MailoFondo?.estado('atrae'); } });
+  document.addEventListener('dragover', e => { if (conArchivo(e)) e.preventDefault(); });
+  const fin = () => { arr = 0; document.body.classList.remove('arrastrando'); window.MailoFondo?.estado('base'); };
+  document.addEventListener('dragleave', e => { if (conArchivo(e) && --arr <= 0) fin(); });
+  document.addEventListener('drop', e => { if (!conArchivo(e)) return; e.preventDefault(); fin(); abrirArchivo(e.dataTransfer.files[0]); });
+
+  /* ---------------- inicio: abre la última parrilla ---------------- */
+  leerTodo().then(t => { t.sort((a, b) => b.fecha - a.fecha); if (t[0]) { P = t[0]; mostrar(); } else pintarBiblio(); }).catch(() => pintarBiblio());
+  window.__parrilla = { analizar, abrirArchivo };
+})();
