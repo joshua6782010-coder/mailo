@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=5">
 <link rel="stylesheet" href="panel.css?v=5">
-<link rel="stylesheet" href="parrilla.css?v=3">
+<link rel="stylesheet" href="parrilla.css?v=4">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
 </head>
 <body class="panel-body pr-body">
@@ -38,7 +38,7 @@
   </nav>
   <div class="pr-sesion">
     <span class="estado outlook" id="pr-estado">Cargando…</span>
-    <button class="mini" id="pr-entrar" type="button" hidden>Administrar</button>
+    <button class="mini" id="pr-entrar" type="button" hidden>Entrar</button>
     <button class="mini" id="pr-salir" type="button" hidden>Salir</button>
   </div>
 </header>
@@ -73,6 +73,7 @@
       </div>
       <div class="pr-acc">
         <label class="pr-mesel"><span>Mes</span><select class="inp" id="pr-mes-sel" aria-label="Elegir mes"></select></label>
+        <button class="mini solo-admin" id="pr-reporte-btn" type="button" hidden>Reporte</button>
         <button class="mini solo-admin" id="pr-cambiar" type="button" hidden>Subir o reemplazar</button>
         <button class="mini solo-admin pr-peligro" id="pr-borrar" type="button" hidden>Eliminar</button>
       </div>
@@ -95,6 +96,7 @@
       <select class="inp" id="f-fmt"><option value="">Todos los formatos</option></select>
       <select class="inp" id="f-enf"><option value="">Todos los enfoques</option></select>
       <select class="inp" id="f-est"><option value="">Todos los estados</option></select>
+      <select class="inp" id="f-resp"><option value="">Todos los responsables</option></select>
       <button class="mini" id="f-limpiar" type="button">Limpiar</button>
     </div>
     <p class="pr-cuenta" id="pr-cuenta"></p>
@@ -117,18 +119,62 @@
     <h2 id="m-titulo"></h2>
     <div class="pr-m-meta" id="m-meta"></div>
     <div id="m-campos"></div>
+    <div class="pr-m-resp">
+      <span class="pr-m-lbl">Responsable</span>
+      <div class="pr-m-resp-fila">
+        <strong id="m-resp">Sin asignar</strong>
+        <select class="inp solo-admin" id="m-asignar" hidden aria-label="Asignar responsable"></select>
+        <button class="mini" id="m-tomar" type="button" hidden>Tomar esta publicación</button>
+      </div>
+    </div>
     <label class="pr-m-est">
       <span>Estado</span>
       <select class="inp" id="m-estado"></select>
-      <small class="pr-m-ro" id="m-ro">Solo la administración puede cambiar el estado.</small>
+      <small class="pr-m-ro" id="m-ro">Entra con tu cuenta para cambiar el estado.</small>
     </label>
+  </form>
+</dialog>
+
+<!-- entrar -->
+<dialog class="pr-modal pr-entrada" id="pr-entrada">
+  <form method="dialog" class="pr-m-in">
+    <div class="pr-m-top"><span class="pr-m-id">Entrar a la parrilla</span><button class="pr-x" value="cerrar" aria-label="Cerrar">×</button></div>
+    <h2>¿Con qué cuenta entras?</h2>
+    <p class="pr-e-txt">Gmail: entra directo con Google. Outlook u otro correo: te mandamos un enlace para entrar, sin contraseña.</p>
+    <button class="btn btn-pri pr-e-google" id="e-google" type="button">Entrar con Google</button>
+    <div class="pr-e-sep"><span>o con un enlace a tu correo</span></div>
+    <div class="pr-e-correo">
+      <input class="inp" id="e-correo" type="email" placeholder="tu@correo.com" autocomplete="email">
+      <button class="mini" id="e-enviar" type="button">Enviarme el enlace</button>
+    </div>
+    <p class="pr-e-msg" id="e-msg" role="status"></p>
+  </form>
+</dialog>
+
+<!-- reporte (administración) -->
+<dialog class="pr-modal pr-rep" id="pr-reporte">
+  <form method="dialog" class="pr-m-in">
+    <div class="pr-m-top"><span class="pr-m-id" id="r-mes">Reporte</span><button class="pr-x" value="cerrar" aria-label="Cerrar">×</button></div>
+    <h2>Quién hace qué</h2>
+    <div class="pr-r-gente" id="r-gente"></div>
+    <div class="pr-r-cab"><h3>Actividad</h3><button class="mini" id="r-csv" type="button">Descargar CSV</button></div>
+    <div class="pr-r-act" id="r-act"></div>
+    <details class="pr-r-eq">
+      <summary>Equipo con acceso</summary>
+      <ul id="r-equipo"></ul>
+      <div class="pr-r-alta">
+        <input class="inp" id="r-nombre" placeholder="Nombre">
+        <input class="inp" id="r-email" type="email" placeholder="correo@…">
+        <button class="mini" id="r-agregar" type="button">Agregar</button>
+      </div>
+    </details>
   </form>
 </dialog>
 
 <div class="pr-suelta" id="pr-suelta" aria-hidden="true"><span>Suelta la parrilla</span></div>
 
-<script type="module" src="nube.js?v=2"></script>
-<script src="parrilla.js?v=3" defer></script>
+<script type="module" src="nube.js?v=3"></script>
+<script src="parrilla.js?v=4" defer></script>
 <script type="module" src="fondo-parrilla.js?v=1"></script>
 </body>
 </html>

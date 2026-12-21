@@ -1,17 +1,41 @@
 rules_version = '2';
-// Mailo · parrillas: cualquiera con el enlace las lee; solo la administración escribe.
+// Mailo · parrillas
+// - cualquiera con el enlace las lee
+// - la administración hace todo
+// - el equipo (documentos equipo/{correo}) solo toma publicaciones y cambia estados, de una en una
+// - cada movimiento queda en registro/, que solo lee la administración
 service cloud.firestore {
   match /databases/{database}/documents {
     function esAdmin() {
       return request.auth != null && request.auth.uid in ['FQvCajH5NTS4WsTu5u1nvYIUbuz1'];
     }
+    function esEditor() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/equipo/$(request.auth.token.email));
+    }
+    function cambioDelEquipo() {
+      let antes = resource.data;
+      let despues = request.resource.data;
+      return despues.diff(antes).affectedKeys().hasOnly(['estados', 'asignados', 'actualizado'])
+        && despues.get('estados', {}).diff(antes.get('estados', {})).affectedKeys().size() <= 1
+        && despues.get('asignados', {}).diff(antes.get('asignados', {})).affectedKeys().size() <= 1;
+    }
     match /parrillas/{mes} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin() || (esEditor() && cambioDelEquipo());
       match /partes/{parte} {
         allow read: if true;
         allow write: if esAdmin();
       }
+      match /registro/{r} {
+        allow read: if esAdmin();
+        allow create: if (esAdmin() || esEditor()) && request.resource.data.email == request.auth.token.email;
+      }
+    }
+    match /equipo/{correo} {
+      allow read: if esAdmin() || (request.auth != null && request.auth.token.email == correo);
+      allow write: if esAdmin();
     }
     // todo lo demás, cerrado
     match /{document=**} {

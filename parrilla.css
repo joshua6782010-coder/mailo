@@ -196,3 +196,51 @@ body.arrastrando.con-parrilla .pr-suelta{opacity:1}
 .pr-m-ro{font-size:12px;color:var(--gris)}
 body.es-admin .pr-estado-admin{display:inline}
 @media (max-width:760px){.pr-acc{flex-wrap:wrap}.pr-mesel select{min-width:0}}
+
+/* ---------- equipo: responsables, entrada y reporte ---------- */
+.pr-ini{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(79,123,255,.22);border:1px solid rgba(79,123,255,.5);font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.04em;color:#DCE4FF;margin-right:6px}
+.pr-ini.grande{min-width:38px;height:38px;border-radius:19px;font-size:13px;margin:0}
+.pr-pz .pr-ini{position:absolute;right:20px;top:4px;min-width:17px;height:17px;font-size:8.5px;padding:0 4px;margin:0}
+.pr-ver{display:inline-flex;align-items:center}
+.pr-m-resp{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+.pr-m-lbl{display:block;margin-bottom:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris)}
+.pr-m-resp-fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pr-m-resp-fila strong{font-weight:600;font-size:15px;margin-right:auto}
+.pr-m-resp-fila select{height:40px;padding:0 12px;min-width:200px}
+.pr-m-resp-fila select option{background:#0E1030}
+.pr-m-est{margin-top:14px}
+/* entrar */
+.pr-entrada{width:min(460px,calc(100% - 28px))}
+.pr-e-txt{color:var(--gris);font-size:14px;line-height:1.55;margin:0 0 18px}
+.pr-e-google{width:100%}
+.pr-e-sep{display:flex;align-items:center;gap:12px;margin:20px 0 14px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--gris)}
+.pr-e-sep::before,.pr-e-sep::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
+.pr-e-correo{display:flex;gap:8px}
+.pr-e-correo input{flex:1;height:44px;padding:0 14px;min-width:0}
+.pr-e-msg{min-height:20px;margin:12px 0 0;font-size:13px;line-height:1.5;color:#C6FF3D}
+/* reporte */
+.pr-rep{width:min(980px,calc(100% - 28px))}
+.pr-r-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:6px}
+.pr-r-p{padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:rgba(255,255,255,.03);display:grid;gap:10px;align-content:start}
+.pr-r-p-top{display:flex;align-items:center;gap:10px}
+.pr-r-p-top strong{display:block;font-weight:600}
+.pr-r-p-top small,.pr-r-ult{color:var(--gris);font-size:11.5px}
+.pr-r-n{font-size:13px;color:var(--gris);line-height:1.5}.pr-r-n b{color:#fff;font-weight:600}
+.pr-r-est{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11.5px;color:var(--gris)}
+.pr-r-est span{display:inline-flex;align-items:center;gap:5px}.pr-r-est i{width:7px;height:7px;border-radius:50%}
+.pr-r-libre{place-content:center;text-align:center}.pr-r-libre strong{font-family:var(--display);font-weight:500;font-size:34px}.pr-r-libre span{color:var(--gris);font-size:13px}
+.pr-r-cab{display:flex;align-items:center;justify-content:space-between;margin:26px 0 10px}
+.pr-r-cab h3,.pr-r-eq summary{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris);font-weight:400;margin:0}
+.pr-r-act{max-height:46vh;overflow:auto;border:1px solid rgba(255,255,255,.08);border-radius:14px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.pr-r-act table{width:100%;border-collapse:collapse;font-size:13px}
+.pr-r-act th{position:sticky;top:0;background:#12142E;text-align:left;font-weight:500;color:var(--gris);font-size:11.5px;padding:10px 12px}
+.pr-r-act td{padding:9px 12px;border-top:1px solid rgba(255,255,255,.06);vertical-align:top}
+.pr-r-act td:first-child{white-space:nowrap;color:var(--gris);font-family:var(--mono);font-size:11.5px}
+.pr-r-act b{color:#C6FF3D;font-weight:600}
+.pr-r-cod{font-family:var(--mono);font-size:10.5px;color:var(--gris)}
+.pr-r-eq{margin-top:22px}.pr-r-eq summary{cursor:pointer}
+.pr-r-eq ul{list-style:none;padding:0;margin:12px 0}
+.pr-r-eq li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
+.pr-r-eq li small{color:var(--gris);margin-right:auto}
+.pr-r-alta{display:flex;flex-wrap:wrap;gap:8px}.pr-r-alta input{flex:1;min-width:160px;height:40px;padding:0 12px}
+@media (max-width:760px){.pr-r-act td:nth-child(3){min-width:160px}.pr-e-correo{flex-direction:column}}

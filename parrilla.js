@@ -1,8 +1,9 @@
 /* =========================================================
    Mailo · Parrilla de contenido
    Lee el HTML de una parrilla (const posts=[…]) y la muestra en
-   calendario, por semanas y como original. Todo queda en este equipo
-   (IndexedDB); nada se sube a ningún servidor.
+   calendario, por semanas y como original. Se guarda en Firebase (nube.js):
+   la administración sube; el equipo toma publicaciones y cambia estados;
+   cada movimiento queda en el registro para el reporte.
    ========================================================= */
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -20,7 +21,7 @@
   /* ---------------- nube (Firebase, ver nube.js) ---------------- */
   const nube = () => window.MailoNube ? Promise.resolve(window.MailoNube)
     : new Promise((ok, mal) => { addEventListener('nube-lista', () => ok(window.MailoNube), { once: true }); setTimeout(() => mal(new Error('sin conexión')), 15000); });
-  let esAdmin = false, meses = [], dejarDeOir = null;
+  let esAdmin = false, esEditor = false, yo = null, meses = [], dejarDeOir = null, equipo = [];
 
   /* ---------------- lectura del archivo ---------------- */
   // devuelve el texto literal de "nombre = [ … ]" respetando comillas
@@ -87,6 +88,9 @@
   let P = null;                 // parrilla abierta
   let vista = 'cal', marca = '';
   const estadoDe = p => P.estados?.[p.id] || 'Pendiente';
+  const respDe = p => P.asignados?.[p.id] || null;
+  const iniciales = n => String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
+  const puedeMover = p => esAdmin || (esEditor && (!respDe(p) || respDe(p).email === yo?.email));
   const marcasDe = () => P.marcas || [...new Set(P.posts.map(p => p.brand))];
   const colorMarca = b => { const ms = marcasDe(), i = ms.indexOf(b); return (P.colores && P.colores[i] && P.colores.length === ms.length) ? P.colores[i] : PALETA[(i < 0 ? 0 : i) % PALETA.length]; };
   const diaNum = p => { const d = String(p.date); const iso = /^\d{4}-\d{2}-(\d{2})/.exec(d); return iso ? +iso[1] : parseInt(d, 10); };
@@ -115,7 +119,7 @@
       aviso('Publicada ✓ Ya la ve todo el equipo');
     } catch (e) { console.error(e); aviso('No se pudo subir: ' + (e.code || e.message)); }
   };
-  const textoEstado = () => esAdmin ? 'Administración' : 'Solo lectura';
+  const textoEstado = () => esAdmin ? 'Administración' : esEditor ? `Equipo · ${yo?.nombre || ''}` : yo ? 'Sin permiso de edición' : 'Solo lectura';
   let tAviso;
   const aviso = (t, ms = 4000) => { const e = $('#pr-estado'); clearTimeout(tAviso); e.textContent = t; e.classList.add('aviso'); if (ms) tAviso = setTimeout(() => { e.textContent = textoEstado(); e.classList.remove('aviso'); }, ms); };
 
@@ -134,7 +138,7 @@
       if (!P || P.id !== id) return;
       const reemplazo = (d.version || 0) !== (P.version || 0); // solo cambia al subir otra parrilla
       if (reemplazo) { abrirMes(id); return; }
-      P.estados = d.estados || {}; pintar();
+      P.estados = d.estados || {}; P.asignados = d.asignados || {}; pintar(); if (actual && $('#pr-modal').open) pintarDetalle();
     });
   };
 
@@ -178,7 +182,15 @@
     opciones('#f-fmt', u('format').sort());
     opciones('#f-enf', u('focus'));
     opciones('#f-est', ESTADOS);
-    ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).value = '');
+    llenarResp();
+    ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est', '#f-resp'].forEach(s => $(s).value = '');
+  };
+  const llenarResp = () => {
+    const v = $('#f-resp').value;
+    const gente = [...new Map(Object.values(P.asignados || {}).map(a => [a.email, a.nombre])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    $('#f-resp').innerHTML = '<option value="">Todos los responsables</option>' + (yo && (esEditor || esAdmin) ? '<option value="@yo">Mis publicaciones</option>' : '')
+      + '<option value="@libre">Sin asignar</option>' + gente.map(([e, n]) => `<option value="${esc(e)}">${esc(n)}</option>`).join('');
+    $('#f-resp').value = [...$('#f-resp').options].some(o => o.value === v) ? v : '';
   };
   const pintarMarcas = () => {
     const ms = marcasDe();
@@ -188,12 +200,13 @@
   $('#pr-marcas').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; marca = b.dataset.m; pintarMarcas(); pintar(); });
 
   const filtrados = () => {
-    const q = $('#f-q').value.trim().toLowerCase(), w = $('#f-sem').value, f = $('#f-fmt').value, t = $('#f-enf').value, s = $('#f-est').value;
-    return P.posts.filter(p => (!marca || p.brand === marca) && (!w || String(p.week) === w) && (!f || p.format === f) && (!t || p.focus === t) && (!s || estadoDe(p) === s)
+    const q = $('#f-q').value.trim().toLowerCase(), w = $('#f-sem').value, f = $('#f-fmt').value, t = $('#f-enf').value, s = $('#f-est').value, r = $('#f-resp').value;
+    const okResp = p => !r || (r === '@libre' ? !respDe(p) : respDe(p)?.email === (r === '@yo' ? yo?.email : r));
+    return P.posts.filter(p => (!marca || p.brand === marca) && (!w || String(p.week) === w) && (!f || p.format === f) && (!t || p.focus === t) && (!s || estadoDe(p) === s) && okResp(p)
       && (!q || Object.values(p).join(' ').toLowerCase().includes(q)));
   };
-  ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).addEventListener(s === '#f-q' ? 'input' : 'change', () => pintar()));
-  $('#f-limpiar').onclick = () => { ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est'].forEach(s => $(s).value = ''); marca = ''; pintarMarcas(); pintar(); };
+  ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est', '#f-resp'].forEach(s => $(s).addEventListener(s === '#f-q' ? 'input' : 'change', () => pintar()));
+  $('#f-limpiar').onclick = () => { ['#f-q', '#f-sem', '#f-fmt', '#f-enf', '#f-est', '#f-resp'].forEach(s => $(s).value = ''); marca = ''; pintarMarcas(); pintar(); };
 
   const pintarStats = () => {
     const ps = P.posts, ms = marcasDe();
@@ -213,18 +226,18 @@
   const tarjeta = (p, mini) => {
     const est = estadoDe(p);
     return mini
-      ? `<button class="pr-pz" data-id="${esc(p.id)}" style="--c:${colorMarca(p.brand)}"><span class="pr-pz-m">${esc(p.brand)} · ${esc(p.format)}</span><span class="pr-pz-t">${esc(p.title)}</span><i class="pr-dot" style="background:${COLOR_EST[est]}" title="${esc(est)}"></i></button>`
+      ? `<button class="pr-pz" data-id="${esc(p.id)}" style="--c:${colorMarca(p.brand)}"><span class="pr-pz-m">${esc(p.brand)} · ${esc(p.format)}</span><span class="pr-pz-t">${esc(p.title)}</span>${respDe(p) ? `<span class="pr-ini" title="${esc(respDe(p).nombre)}">${esc(iniciales(respDe(p).nombre))}</span>` : ''}<i class="pr-dot" style="background:${COLOR_EST[est]}" title="${esc(est)}"></i></button>`
       : `<button class="pr-card" data-id="${esc(p.id)}" style="--c:${colorMarca(p.brand)}">
           <span class="pr-card-top"><span class="pr-fecha">${esc(p.day || '')} ${esc(p.date)}</span><span class="pr-pills">${p.focus ? `<span class="pr-pill ${/venta/i.test(p.focus) ? 'venta' : ''}">${esc(p.focus)}</span>` : ''}<span class="pr-pill">${esc(p.format)}</span></span></span>
           <span class="pr-card-m">${esc(p.brand)}</span>
           <span class="pr-card-t">${esc(p.title)}</span>
-          <span class="pr-card-pie"><span><i class="pr-dot" style="background:${COLOR_EST[est]}"></i>${esc(est)}</span><span class="pr-ver">Ver detalle →</span></span>
+          <span class="pr-card-pie"><span><i class="pr-dot" style="background:${COLOR_EST[est]}"></i>${esc(est)}</span><span class="pr-ver">${respDe(p) ? `<span class="pr-ini">${esc(iniciales(respDe(p).nombre))}</span>${esc(respDe(p).nombre.split(' ')[0])}` : 'Ver detalle →'}</span></span>
         </button>`;
   };
 
   const pintar = () => {
     if (!P?.posts) return;
-    const lista = filtrados();
+    llenarResp(); const lista = filtrados();
     $('#pr-cuenta').textContent = `${lista.length} de ${P.posts.length} publicaciones`;
     pintarStats();
     // calendario del mes
@@ -268,16 +281,105 @@
     $('#m-meta').innerHTML = [`${actual.day || ''} ${actual.date} ${MESES[P.mes].slice(0, 3)} ${P.anio}`, actual.format, actual.focus, actual.phase].filter(x => String(x).trim()).map(x => `<span class="pr-pill">${esc(x)}</span>`).join('');
     const extra = Object.keys(actual).filter(k => !OCULTOS.has(k) && !CAMPOS.some(([c]) => c === k) && typeof actual[k] !== 'object');
     $('#m-campos').innerHTML = [...CAMPOS, ...extra.map(k => [k, k])].filter(([k]) => actual[k]).map(([k, l]) => `<div class="pr-m-bl"><h4>${esc(l)}</h4><p>${esc(actual[k])}</p></div>`).join('');
-    $('#m-estado').value = estadoDe(actual);
-    $('#m-estado').disabled = !esAdmin; $('#m-ro').hidden = esAdmin;
+    pintarDetalle();
     $('#pr-modal').showModal();
+    if (esAdmin) nube().then(n => n.equipo()).then(e => { equipo = e; if ($('#pr-modal').open) pintarDetalle(); }).catch(() => { });
   });
+  const pintarDetalle = () => {
+    const r = respDe(actual), mio = r && r.email === yo?.email;
+    $('#m-resp').textContent = r ? r.nombre : 'Sin asignar';
+    $('#m-estado').value = estadoDe(actual);
+    $('#m-estado').disabled = !puedeMover(actual);
+    $('#m-ro').hidden = puedeMover(actual);
+    $('#m-ro').textContent = !yo ? 'Entra con tu cuenta para cambiar el estado.' : (esEditor && r && !mio) ? `La tiene ${r.nombre}. Solo esa persona o la administración pueden moverla.` : 'Tu cuenta no tiene permiso para cambiar estados.';
+    const tomar = $('#m-tomar');
+    tomar.hidden = !esEditor || (r && !mio);
+    tomar.textContent = mio ? 'Soltar' : 'Tomar esta publicación';
+    const sel = $('#m-asignar'); sel.hidden = !esAdmin;
+    if (esAdmin) {
+      const gente = [...equipo]; if (r && !gente.some(g => g.email === r.email)) gente.push(r);
+      sel.innerHTML = '<option value="">Sin asignar</option>' + gente.map(g => `<option value="${esc(g.email)}">${esc(g.nombre)}</option>`).join('');
+      sel.value = r ? r.email : '';
+    }
+  };
   $('#m-estado').onchange = async e => {
+    if (!puedeMover(actual)) return;
+    const de = estadoDe(actual), a = e.target.value, tomar = esEditor && !respDe(actual);
+    P.estados = { ...P.estados, [actual.id]: a };
+    if (tomar) P.asignados = { ...P.asignados, [actual.id]: { email: yo.email, nombre: yo.nombre } };
+    pintar(); pintarDetalle();
+    try { await (await nube()).estado(P.id, actual, a, { de, tomar }); aviso(tomar ? 'Guardado · ahora es tuya' : 'Estado guardado'); }
+    catch (err) { aviso('No se guardó el estado: ' + (err.code || err.message)); }
+  };
+  $('#m-tomar').onclick = async () => {
+    const r = respDe(actual), mio = r && r.email === yo?.email;
+    const persona = mio ? null : { email: yo.email, nombre: yo.nombre };
+    P.asignados = { ...P.asignados }; if (persona) P.asignados[actual.id] = persona; else delete P.asignados[actual.id];
+    pintar(); pintarDetalle();
+    try { await (await nube()).asignar(P.id, actual, persona, r?.nombre || ''); aviso(persona ? 'Ahora es tuya' : 'La soltaste'); }
+    catch (err) { aviso('No se pudo: ' + (err.code || err.message)); }
+  };
+  $('#m-asignar').onchange = async e => {
     if (!esAdmin) return;
-    P.estados = { ...P.estados, [actual.id]: e.target.value }; pintar();
-    try { await (await nube()).estado(P.id, actual.id, e.target.value); } catch (err) { aviso('No se guardó el estado: ' + (err.code || err.message)); }
+    const r = respDe(actual), g = equipo.find(x => x.email === e.target.value) || (r && r.email === e.target.value ? r : null);
+    const persona = g ? { email: g.email, nombre: g.nombre } : null;
+    P.asignados = { ...P.asignados }; if (persona) P.asignados[actual.id] = persona; else delete P.asignados[actual.id];
+    pintar(); pintarDetalle();
+    try { await (await nube()).asignar(P.id, actual, persona, r?.nombre || ''); aviso('Responsable guardado'); }
+    catch (err) { aviso('No se pudo: ' + (err.code || err.message)); }
   };
   $('#pr-modal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+  /* ---------------- reporte (administración) ---------------- */
+  let reg = [];
+  const fechaCorta = d => d ? d.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  const textoAccion = x => x.accion === 'estado' ? `${x.de || 'Pendiente'} → <b>${esc(x.a)}</b>` : x.accion === 'toma' ? `tomó${x.a && x.a !== x.nombre ? ' para ' + esc(x.a) : ''}` : x.accion === 'suelta' ? 'soltó' : x.accion === 'subida' ? 'subió la parrilla' : esc(x.accion);
+  const abrirReporte = async () => {
+    if (!esAdmin || !P) return;
+    $('#r-mes').textContent = `Reporte · ${nomMes(P.id)}`;
+    $('#r-act').innerHTML = '<p class="pr-nada">Cargando…</p>'; $('#pr-reporte').showModal();
+    const n = await nube();
+    try { [reg, equipo] = await Promise.all([n.registro(P.id), n.equipo()]); } catch (e) { $('#r-act').innerHTML = `<p class="pr-nada">No se pudo leer el registro (${esc(e.code || e.message)}).</p>`; return; }
+    // por persona: publicaciones a su cargo y en qué estado van
+    const gente = new Map(equipo.map(g => [g.email, { nombre: g.nombre, posts: [], cambios: 0, ultimo: null }]));
+    Object.entries(P.asignados || {}).forEach(([id, a]) => { if (!gente.has(a.email)) gente.set(a.email, { nombre: a.nombre, posts: [], cambios: 0, ultimo: null }); gente.get(a.email).posts.push(id); });
+    reg.forEach(x => { const g = gente.get(x.email); if (g && x.accion !== 'subida') { g.cambios++; if (!g.ultimo || x.ts > g.ultimo) g.ultimo = x.ts; } });
+    const libres = P.posts.filter(p => !respDe(p)).length;
+    $('#r-gente').innerHTML = [...gente.entries()].map(([e, g]) => {
+      const ps = P.posts.filter(p => g.posts.includes(String(p.id)));
+      const pub = ps.filter(p => ['Programado', 'Publicado'].includes(estadoDe(p))).length;
+      const est = ESTADOS.map(s => { const k = ps.filter(p => estadoDe(p) === s).length; return k ? `<span><i style="background:${COLOR_EST[s]}"></i>${s} ${k}</span>` : ''; }).join('');
+      return `<div class="pr-r-p"><div class="pr-r-p-top"><span class="pr-ini grande">${esc(iniciales(g.nombre))}</span><div><strong>${esc(g.nombre)}</strong><small>${esc(e)}</small></div></div>
+        <div class="pr-r-n"><b>${ps.length}</b> a su cargo · <b>${pub}</b> programadas o publicadas · <b>${g.cambios}</b> movimientos</div>
+        <div class="pr-r-est">${est || '<span>Sin publicaciones todavía</span>'}</div><small class="pr-r-ult">Último movimiento: ${fechaCorta(g.ultimo)}</small></div>`;
+    }).join('') + `<div class="pr-r-p pr-r-libre"><strong>${libres}</strong><span>publicaciones sin responsable</span></div>`;
+    $('#r-act').innerHTML = reg.length ? `<table><thead><tr><th>Cuándo</th><th>Quién</th><th>Publicación</th><th>Qué hizo</th></tr></thead><tbody>${reg.map(x =>
+      `<tr><td>${fechaCorta(x.ts)}</td><td>${esc(x.nombre)}</td><td>${x.post ? `<span class="pr-r-cod">${esc(x.post)}</span> ` : ''}${esc(x.titulo)}</td><td>${textoAccion(x)}</td></tr>`).join('')}</tbody></table>` : '<p class="pr-nada">Todavía no hay movimientos este mes.</p>';
+    pintarEquipo();
+  };
+  const pintarEquipo = () => {
+    $('#r-equipo').innerHTML = equipo.map(g => `<li><span>${esc(g.nombre)}</span><small>${esc(g.email)}</small><button class="mini pr-peligro" type="button" data-quitar="${esc(g.email)}">Quitar</button></li>`).join('') || '<li><small>Nadie todavía.</small></li>';
+  };
+  $('#pr-reporte-btn').onclick = abrirReporte;
+  $('#r-csv').onclick = () => {
+    const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const filas = [['Fecha', 'Persona', 'Correo', 'Accion', 'Codigo', 'Marca', 'Publicacion', 'De', 'A'].join(','),
+      ...reg.map(x => [x.ts ? x.ts.toISOString() : '', x.nombre, x.email, x.accion, x.post, x.marca, x.titulo, x.de, x.a].map(c).join(','))];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.join('\n')], { type: 'text/csv' }));
+    a.download = `reporte-parrilla-${P.id}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('#r-agregar').onclick = async () => {
+    const nombre = $('#r-nombre').value.trim(), email = $('#r-email').value.trim().toLowerCase();
+    if (!nombre || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return aviso('Escribe nombre y un correo válido');
+    try { const n = await nube(); await n.agregarPersona(email, nombre); equipo = await n.equipo(); pintarEquipo(); $('#r-nombre').value = $('#r-email').value = ''; aviso('Agregada al equipo'); }
+    catch (e) { aviso('No se pudo agregar: ' + (e.code || e.message)); }
+  };
+  $('#r-equipo').addEventListener('click', async e => {
+    const b = e.target.closest('[data-quitar]'); if (!b || !confirm(`¿Quitar el acceso de ${b.dataset.quitar}? Sus movimientos se conservan en el reporte.`)) return;
+    try { const n = await nube(); await n.quitarPersona(b.dataset.quitar); equipo = await n.equipo(); pintarEquipo(); } catch (er) { aviso('No se pudo quitar: ' + (er.code || er.message)); }
+  });
+  ['#pr-reporte', '#pr-entrada'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));
 
   /* ---------------- arrastrar y soltar ---------------- */
   const input = $('#pr-archivo');
@@ -294,20 +396,36 @@
   document.addEventListener('drop', e => { if (!conArchivo(e) || !esAdmin) return; e.preventDefault(); fin(); abrirArchivo(e.dataTransfer.files[0]); });
 
   /* ---------------- inicio ---------------- */
-  $('#pr-entrar').onclick = async () => { try { await (await nube()).entrar(); } catch (e) { if (e.code !== 'auth/popup-closed-by-user') aviso('No se pudo entrar: ' + (e.code || e.message)); } };
+  $('#pr-entrar').onclick = () => { $('#e-msg').textContent = ''; $('#pr-entrada').showModal(); };
+  $('#e-google').onclick = async () => {
+    try { await (await nube()).entrar(); $('#pr-entrada').close(); }
+    catch (e) { if (e.code !== 'auth/popup-closed-by-user') $('#e-msg').textContent = 'No se pudo entrar: ' + (e.code || e.message); }
+  };
+  $('#e-enviar').onclick = async () => {
+    const email = $('#e-correo').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#e-msg').textContent = 'Escribe un correo válido.'; return; }
+    $('#e-msg').textContent = 'Enviando…';
+    try { await (await nube()).enviarEnlace(email); $('#e-msg').textContent = `Listo. Abre el correo que llegó a ${email} (revisa también Correo no deseado) y pulsa el enlace en este mismo equipo.`; }
+    catch (e) { $('#e-msg').textContent = 'No se pudo enviar: ' + (e.code || e.message); }
+  };
   $('#pr-salir').onclick = async () => (await nube()).salir();
-  const aplicarSesion = ({ usuario, admin }) => {
-    esAdmin = admin;
+  const aplicarSesion = async ({ usuario, admin, editor }) => {
+    esAdmin = admin; esEditor = editor; yo = usuario;
+    document.body.classList.toggle('es-editor', editor);
+    if (admin) { try { equipo = await (await nube()).equipo(); } catch { equipo = []; } }
     document.body.classList.toggle('es-admin', admin);
     $$('.solo-admin').forEach(b => b.hidden = !admin);
     $('#pr-drop').hidden = !admin;
     $('#pr-entrar').hidden = !!usuario; $('#pr-salir').hidden = !usuario;
-    $('#pr-estado').textContent = usuario && !admin ? 'Esta cuenta no administra' : textoEstado();
+    $('#pr-estado').textContent = textoEstado();
+    if (P?.posts) { pintar(); if (actual && $('#pr-modal').open) pintarDetalle(); }
     if (!P && listo) vacio(); // actualiza el texto del estado vacío
   };
   let listo = false;
   nube().then(async n => {
     if (!n.configurada) { $('#pr-cargando').textContent = 'Falta conectar Mailo con Firebase.'; $('#pr-estado').textContent = 'Sin conexión'; return; }
+    const enlace = await n.completarEnlace();
+    if (enlace && enlace !== 'ok') aviso('El enlace ya no sirve (' + enlace + '). Pide uno nuevo.', 8000);
     n.alCambiarSesion(aplicarSesion);
     meses = await n.listar(); listo = true;
     if (meses.length) await abrirMes(meses[0].id); else vacio();
