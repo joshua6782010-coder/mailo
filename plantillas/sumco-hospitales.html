@@ -29,10 +29,6 @@
       .mobile-section-title { font-size:25px !important; line-height:1.16 !important; }
       .mobile-stack { display:block !important; width:100% !important; max-width:100% !important; box-sizing:border-box !important; }
       .mobile-gap { display:block !important; width:100% !important; height:12px !important; padding:0 !important; font-size:0 !important; line-height:12px !important; }
-      .service-photo { height:230px !important; object-fit:contain !important; background:#FFFFFF !important; }
-      .agent-photo { height:320px !important; object-fit:cover !important; }
-      .catalog-photo { height:190px !important; object-fit:contain !important; background:#FFFFFF !important; }
-      .hero-box { height:500px !important; }
       .benefit-card { padding:19px 16px !important; }
       .catalog-card { padding:0 0 14px !important; }
       .footer-logo { width:88px !important; }
@@ -81,27 +77,17 @@
             </td>
           </tr>
 
-          <!-- Hero 640 × 520: pasillo de servicio hospitalario no clínico; Outlook usa respaldo Navy. -->
+          <!-- Hero: texto sobre Navy + foto real (Outlook ignora las imágenes de fondo). -->
           <tr>
-            <td style="padding:0;">
-              <!--[if gte mso 9]>
-              <v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:640px;height:520px;">
-                <v:fill type="frame" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/hospitales-hero-tarde.jpg" color="#111728" />
-                <v:textbox inset="0,0,0,0">
-              <![endif]-->
-              <table role="presentation" class="hero-box" width="640" height="520" border="0" cellpadding="0" cellspacing="0" bgcolor="#111728" background="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/hospitales-hero-tarde.jpg" style="width:100%; max-width:638px; height:520px; background:#111728 url('https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/hospitales-hero-tarde.jpg') center center / cover no-repeat; border-bottom-left-radius:150px 50px; border-bottom-right-radius:150px 50px;">
-                <tr>
-                  <td align="center" valign="top" style="padding:50px 52px 0; text-align:center;">
-                    <p style="margin:0 0 13px; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; letter-spacing:2.6px; font-weight:bold; color:#26A9E1; text-transform:uppercase; text-shadow:0 2px 5px rgba(17,23,40,.78);">Menos vueltas entre áreas.</p>
-                    <h1 class="mobile-title" style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:34px; line-height:1.14; font-weight:bold; color:#FFFFFF; text-shadow:0 2px 5px rgba(17,23,40,.74);">Muchas áreas bajo tu dirección; los suministros, bajo un solo contacto.</h1>
-                    <p style="margin:13px auto 0; max-width:500px; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:20px; line-height:1.3; color:#DDF2FB; text-shadow:0 2px 5px rgba(17,23,40,.75);">Un agente SUMCO para coordinar suministros generales de las áreas no clínicas de tu hospital.</p>
+            <td align="center" bgcolor="#111728" style="padding:46px 48px 34px; background-color:#111728; text-align:center;">
+                    <p style="margin:0 0 13px; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; letter-spacing:2.6px; font-weight:bold; color:#26A9E1; text-transform:uppercase;">Menos vueltas entre áreas.</p>
+                    <h1 class="mobile-title" style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:34px; line-height:1.14; font-weight:bold; color:#FFFFFF;">Muchas áreas bajo tu dirección; los suministros, bajo un solo contacto.</h1>
+                    <p style="margin:13px auto 0; max-width:500px; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:20px; line-height:1.3; color:#DDF2FB;">Un agente SUMCO para coordinar suministros generales de las áreas no clínicas de tu hospital.</p>
                   </td>
-                </tr>
-              </table>
-              <!--[if gte mso 9]>
-                </v:textbox>
-              </v:rect>
-              <![endif]-->
+          </tr>
+          <tr>
+            <td bgcolor="#111728" style="padding:0; background-color:#111728; font-size:0; line-height:0;">
+              <img src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/hospitales-hero-640.jpg" width="640" alt="Personal de limpieza con uniforme SUMCO y carrito de insumos en un pasillo de hospital." style="display:block; width:100%; max-width:640px; height:auto; border:0;">
             </td>
           </tr>
 
@@ -119,7 +105,7 @@
                 <tr>
                   <td class="mobile-stack service-card" width="31.2%" valign="top" bgcolor="#FFFFFF" style="width:31.2%; padding:0; border:1px solid #DDF2FB; border-top:4px solid #26A9E1;">
                     <a href="https://sumco.com.mx/nuestros-catalogos/" target="_blank" style="display:block; color:inherit; text-decoration:none;">
-                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-limpieza.jpg" width="176" height="222" alt="Carrito con productos y paños de limpieza del material corporativo SUMCO." style="display:block; width:100%; height:222px; object-fit:cover; border:0;">
+                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-limpieza.jpg" width="176" height="222" alt="Carrito con productos y paños de limpieza del material corporativo SUMCO." style="display:block; width:100%; height:auto; border:0;">
                     </a>
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td style="padding:12px 11px 14px;">
                       <p style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:18px; line-height:1.18; font-weight:bold; color:#111728;">Artículos de limpieza</p>
@@ -129,7 +115,7 @@
                   <td class="mobile-gap" width="3.2%" style="width:3.2%; font-size:0; line-height:0;">&nbsp;</td>
                   <td class="mobile-stack service-card" width="31.2%" valign="top" bgcolor="#FFFFFF" style="width:31.2%; padding:0; border:1px solid #DDF2FB; border-top:4px solid #26A9E1;">
                     <a href="https://sumco.com.mx/nuestros-catalogos/" target="_blank" style="display:block; color:inherit; text-decoration:none;">
-                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-proteccion-civil.jpg" width="176" height="222" alt="Extintor, casco y chaleco de seguridad del material corporativo SUMCO." style="display:block; width:100%; height:222px; object-fit:cover; border:0;">
+                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-proteccion-civil.jpg" width="176" height="222" alt="Extintor, casco y chaleco de seguridad del material corporativo SUMCO." style="display:block; width:100%; height:auto; border:0;">
                     </a>
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td style="padding:12px 11px 14px;">
                       <p style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:18px; line-height:1.18; font-weight:bold; color:#111728;">Protección civil</p>
@@ -139,7 +125,7 @@
                   <td class="mobile-gap" width="3.2%" style="width:3.2%; font-size:0; line-height:0;">&nbsp;</td>
                   <td class="mobile-stack service-card" width="31.2%" valign="top" bgcolor="#FFFFFF" style="width:31.2%; padding:0; border:1px solid #DDF2FB; border-top:4px solid #26A9E1;">
                     <a href="https://sumco.com.mx/nuestros-catalogos/" target="_blank" style="display:block; color:inherit; text-decoration:none;">
-                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-higiene.jpg" width="176" height="222" alt="Dispensadores de higiene y lavado de manos en una instalación." style="display:block; width:100%; height:222px; object-fit:cover; border:0;">
+                      <img class="service-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-higiene.jpg" width="176" height="222" alt="Dispensadores de higiene y lavado de manos en una instalación." style="display:block; width:100%; height:auto; border:0;">
                     </a>
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td style="padding:12px 11px 14px;">
                       <p style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:18px; line-height:1.18; font-weight:bold; color:#111728;">Higiene y mantenimiento</p>
@@ -164,7 +150,7 @@
                   </td>
                   <td class="mobile-gap" width="4%" style="width:4%; font-size:0; line-height:0;">&nbsp;</td>
                   <td class="mobile-stack" width="44%" valign="top" style="width:44%; padding:0;">
-                    <img class="agent-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/sumco-agent.jpg" width="250" alt="Agente de atención con headset en un centro de distribución. Imagen ilustrativa generada." style="display:block; width:100%; height:300px; object-fit:cover; border:1px solid #DDF2FB; border-radius:6px;">
+                    <img class="agent-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/sumco-agent.jpg" width="250" alt="Agente de atención con headset en un centro de distribución. Imagen ilustrativa generada." style="display:block; width:100%; height:auto; border:1px solid #DDF2FB;">
                     <p style="margin:6px 0 0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:10px; line-height:14px; color:#485070; text-align:right;">Imagen de agente ilustrativa.</p>
                   </td>
                 </tr>
@@ -208,7 +194,7 @@
               <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%; margin-top:17px !important;">
                 <tr>
                   <td class="mobile-stack catalog-card" width="48%" valign="top" bgcolor="#FFFFFF" style="width:48%; padding:0; border:1px solid #DDF2FB; border-radius:5px; overflow:hidden;">
-                    <img class="catalog-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-uniformes-card.jpg" width="272" height="170" alt="Uniformes SUMCO disponibles para confección, alquiler, personalización y reposición." style="display:block; width:100%; height:170px; object-fit:cover; border:0;">
+                    <img class="catalog-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-uniformes-card.jpg" width="272" height="170" alt="Uniformes SUMCO disponibles para confección, alquiler, personalización y reposición." style="display:block; width:100%; height:auto; border:0;">
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td style="padding:14px 16px 17px;">
                       <p style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:18px; line-height:1.2; font-weight:bold; color:#111728;">Uniformes</p>
                       <p style="margin:6px 0 0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:14px; line-height:1.3; color:#485070;">Consulta opciones de uniformes corporativos y reposición.</p>
@@ -217,7 +203,7 @@
                   </td>
                   <td class="mobile-gap" width="4%" style="width:4%; font-size:0; line-height:0;">&nbsp;</td>
                   <td class="mobile-stack catalog-card" width="48%" valign="top" bgcolor="#FFFFFF" style="width:48%; padding:0; border:1px solid #DDF2FB; border-radius:5px; overflow:hidden;">
-                    <img class="catalog-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-robot-card.jpg" width="272" height="170" alt="Robot autónomo de limpieza del portafolio SUMCO." style="display:block; width:100%; height:170px; object-fit:cover; border:0;">
+                    <img class="catalog-photo" src="https://joshua6782010-coder.github.io/mailo/plantillas/img/sumco/product-robot-card.jpg" width="272" height="170" alt="Robot autónomo de limpieza del portafolio SUMCO." style="display:block; width:100%; height:auto; border:0;">
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td style="padding:14px 16px 17px;">
                       <p style="margin:0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:18px; line-height:1.2; font-weight:bold; color:#111728;">Robots y maquinaria</p>
                       <p style="margin:6px 0 0; font-family:'Century Gothic', Arial, Helvetica, sans-serif; font-size:14px; line-height:1.3; color:#485070;">Equipo de limpieza inteligente para áreas comunes y de servicio, sujeto a disponibilidad y alcance.</p>
