@@ -105,7 +105,7 @@
   botonJuego.onclick = () => { jugar = !jugar; juego(); };
   addEventListener('mailo-nieve', juego);
   const guion = document.createElement('script'); guion.src = 'nieve-juego.js?v=8'; document.head.append(guion);
-  const casita = document.createElement('script'); casita.type = 'module'; casita.src = 'casita.js?v=8'; document.head.append(casita);
+  const casita = document.createElement('script'); casita.type = 'module'; casita.src = 'casita.js?v=12'; document.head.append(casita);
   // en computadora va en la cabecera; en celular, al final de la página (nunca encima del contenido)
   const chico = matchMedia('(max-width:900px)');
   const ubicar = () => {

@@ -295,13 +295,70 @@ function crear() {
     else { tubo(.09, .11, .6, lustre('#FF8A1F'), .02, .1); tubo(.19, .09, .22, lustre('#D96A0B'), .02, .5); for (const z of [-.05, .1, .25]) tubo(.115, .115, .04, lustre(COL.oro), .02, z); }
     g.userData = { torso, cab, bocota, pistola, brinca: 0, base: 0, villano: true }; g.traverse(o => { if (o !== g) o.userData.tocar = g; }); g.scale.setScalar(.74); casa.add(g); return g;
   };
-  const casaHijo = () => { hijo.visible = true; hijo.position.set(.85, .05, -.95); hijo.rotation.set(0, -.35, 0); hijo.userData.base = .05; };
-  const limpiarCine = () => { cine = null; bala && esc.remove(bala); bala = null; globo.classList.remove('ver'); if (villano) { casa.remove(villano); personajes.splice(personajes.indexOf(villano), 1); villano = null; } piezas.forEach(p => esc.remove(p)); piezas = []; casaHijo(); };
+  /* curitas de glaseado y esposas de caramelo para la galletita */
+  const curitas = new THREE.Group(), esposas = new THREE.Group(); hijo.add(curitas, esposas);
+  for (const [x, y, z, g] of [[.16, 1.56, .12, .7], [-.1, .72, .15, -.5], [.2, .4, .075, .3]]) for (const k of [.78, -.78]) { const b = malla(new THREE.CapsuleGeometry(.026, .17, 4, 8), M.glas, x, y, z, curitas); b.rotation.z = g + k; }
+  for (const k of [-1, 1]) { const a = malla(new THREE.TorusGeometry(.14, .035, 10, 24), M.rayas, k * .58, .79, 0, esposas); a.rotation.set(0, Math.PI / 2, 0); a.rotation.z = k * .5; }
+  cinta([V(-.58, .72, .12), V(-.3, .6, .27), V(0, .56, .3), V(.3, .6, .27), V(.58, .72, .12)], .025, lustre(COL.oro), esposas, false, 30);
+  curitas.visible = esposas.visible = false;
+
+  let patrulla = null; // se arma la primera vez que hace falta
+  const crearPatrulla = () => {
+    const rojo = goma('#D3202F'), piel = new THREE.MeshStandardMaterial({ color: '#F2B48C', roughness: .7 }), blanco = M.glas, negro = lustre('#11142A'), cafe = new THREE.MeshStandardMaterial({ color: '#8A5A34', roughness: .85 });
+    /* Santa, oficial del Polo Norte (mira a +z) */
+    const santa = new THREE.Group(), pj = [];
+    malla(G.esfera, rojo, 0, .72, 0, santa).scale.set(.42, .46, .38); const cinto = malla(new THREE.TorusGeometry(.4, .055, 10, 34).rotateX(Math.PI / 2), negro, 0, .66, 0, santa); cinto.scale.z = .92; malla(new THREE.BoxGeometry(.15, .13, .05), lustre(COL.oro), 0, .66, .385, santa);
+    for (const k of [-1, 1]) { const p = new THREE.Group(); p.position.set(k * .17, .36, 0); santa.add(p); malla(new THREE.CapsuleGeometry(.12, .16, 4, 12), rojo, 0, -.08, 0, p); malla(G.esfera, negro, 0, -.27, .05, p).scale.set(.13, .1, .19); pj.push(p); }
+    const brazos = [-1, 1].map(k => { const b = new THREE.Group(); b.position.set(k * .34, .98, 0); santa.add(b); malla(new THREE.CapsuleGeometry(.095, .26, 4, 12), rojo, 0, -.18, 0, b); malla(new THREE.TorusGeometry(.095, .035, 8, 20).rotateX(Math.PI / 2), blanco, 0, -.34, 0, b); malla(G.esfera, negro, 0, -.42, 0, b).scale.setScalar(.095); return b; });
+    const cab = new THREE.Group(); cab.position.y = 1.32; santa.add(cab); malla(G.esfera, piel, 0, 0, 0, cab).scale.setScalar(.25);
+    malla(G.esfera, blanco, 0, -.17, .1, cab).scale.set(.24, .25, .17); for (const k of [-1, 1]) { malla(G.esfera, M.choco, k * .085, .05, .225, cab).scale.setScalar(.028); malla(G.esfera, blanco, k * .085, -.065, .25, cab).scale.set(.1, .045, .05); const c = malla(new THREE.CapsuleGeometry(.016, .07, 4, 8), blanco, k * .09, .115, .225, cab); c.rotation.z = Math.PI / 2 + k * .3; }
+    malla(G.esfera, piel, 0, -.01, .265, cab).scale.setScalar(.045); malla(new THREE.TorusGeometry(.225, .06, 10, 30).rotateX(Math.PI / 2), blanco, 0, .15, 0, cab); const go = malla(new THREE.ConeGeometry(.22, .44, 22), rojo, .02, .36, -.03, cab); go.rotation.set(-.2, 0, -.25); malla(G.esfera, blanco, .1, .59, -.09, cab).scale.setScalar(.07);
+    const placa = malla(G.estrella, lustre(COL.oro), .17, .93, .33, santa); placa.scale.setScalar(.5); placa.rotation.set(-.35, .4, 0);
+    const pl2 = malla(G.estrella, lustre(COL.oro), 0, .14, .28, cab); pl2.scale.setScalar(.36);
+    santa.scale.setScalar(.82); santa.userData = { brazos, pj, cab };
+    /* duendes oficiales: gorra de elfo con placa, orejas puntiagudas y bastón de caramelo */
+    const verde = goma('#178A55'), marino = goma('#1B2A6B'), duende = (gorro, ropa, tolete) => {
+      const g = new THREE.Group(), pj = [], brazos = [];
+      malla(new THREE.ConeGeometry(.3, .62, 20), ropa, 0, .62, 0, g); malla(new THREE.TorusGeometry(.215, .035, 8, 26).rotateX(Math.PI / 2), negro, 0, .55, 0, g); malla(new THREE.BoxGeometry(.09, .08, .04), lustre(COL.oro), 0, .55, .235, g);
+      for (const k of [-1, 1]) {
+        const p = new THREE.Group(); p.position.set(k * .1, .34, 0); g.add(p); pj.push(p); malla(new THREE.CylinderGeometry(.05, .05, .3, 10), M.rayas, 0, -.14, 0, p); malla(G.esfera, gorro, 0, -.29, .06, p).scale.set(.075, .055, .14); malla(G.esfera, lustre(COL.oro), 0, -.24, .2, p).scale.setScalar(.035);
+        const b = new THREE.Group(); b.position.set(k * .15, .8, 0); g.add(b); brazos.push(b); malla(new THREE.CapsuleGeometry(.055, .2, 4, 10), ropa, k * .03, -.13, 0, b); malla(G.esfera, piel, k * .04, -.28, 0, b).scale.setScalar(.06);
+      }
+      if (tolete) { const c = cinta([V(.05, -.42, .02), V(.05, -.24, .06), V(.05, .1, .16), V(.05, .2, .24), V(.05, .14, .33)], .028, M.rayas, brazos[1], false, 24); c.castShadow = true; }
+      malla(new THREE.ConeGeometry(.17, .12, 5), gorro, 0, .86, 0, g).rotation.x = Math.PI; const cab = new THREE.Group(); cab.position.y = 1.08; g.add(cab); malla(G.esfera, piel, 0, 0, 0, cab).scale.setScalar(.215);
+      for (const k of [-1, 1]) { const o = malla(new THREE.ConeGeometry(.06, .24, 12), piel, k * .27, .03, 0, cab); o.rotation.z = -k * 1.25; malla(G.esfera, M.choco, k * .075, .035, .195, cab).scale.setScalar(.03); malla(G.esfera, goma('#FF9C8A'), k * .125, -.055, .165, cab).scale.set(.042, .03, .02); }
+      malla(G.esfera, piel, 0, -.015, .225, cab).scale.setScalar(.036); const son = malla(new THREE.TorusGeometry(.065, .012, 6, 16, Math.PI), M.choco, 0, -.06, .195, cab); son.rotation.z = Math.PI;
+      malla(new THREE.TorusGeometry(.19, .045, 8, 26).rotateX(Math.PI / 2), blanco, 0, .12, 0, cab); const c = malla(new THREE.ConeGeometry(.185, .46, 20), gorro, .03, .34, -.02, cab); c.rotation.z = -.22; malla(G.esfera, lustre(COL.oro), .09, .58, -.03, cab).scale.setScalar(.05); malla(G.estrella, lustre(COL.oro), 0, .2, .2, cab).scale.setScalar(.3);
+      g.scale.setScalar(.62); g.userData = { pj, brazos, cab }; return g;
+    };
+    /* asiento en el trineo, puesto en el arresto (desde la puerta) y lugar al regresar */
+    const duendes = [
+      { m: duende(verde, marino, true), silla: V(.82, .1, .66), puesto: V(-.95, 0, FO / 2 + 1.95), gira: .9, junto: V(-1.15, 0, .5) },
+      { m: duende(rojo, verde, false), silla: V(-1, .42, 0), puesto: V(.08, 0, FO / 2 + 1.05), gira: -.75, junto: V(-1.35, 0, -.25) },
+      { m: duende(verde, rojo, true), silla: V(3.55, .72, 0), puesto: V(1.3, 0, FO / 2 + 2.9), gira: -1.25, junto: V(.65, 0, .15), jinete: true },
+    ];
+    /* trineo pintado de patrulla (avanza hacia +x) */
+    const tri = new THREE.Group(), f = new THREE.Shape(); f.moveTo(-1.05, .3); f.lineTo(.75, .3); f.bezierCurveTo(1.15, .32, 1.3, .6, 1.2, .98); f.bezierCurveTo(1.05, .72, .85, .68, .55, .68); f.lineTo(-.55, .68); f.bezierCurveTo(-.8, .72, -.92, 1.05, -1.22, 1.22); f.bezierCurveTo(-1.35, .9, -1.25, .5, -1.05, .3);
+    malla(new THREE.ExtrudeGeometry(f, { depth: 1, bevelSize: .04, bevelThickness: .04, bevelSegments: 3, curveSegments: 16 }), negro, 0, 0, -.5, tri);
+    const rot = tex(512, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#11142A'; g.font = '700 62px Unbounded, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PATRULLA', w / 2, h * .38, w - 40); g.font = '600 30px Inter, Arial, sans-serif'; g.fillText('POLICÍA DEL POLO NORTE', w / 2, h * .8, w - 40); });
+    for (const k of [-1, 1]) { const p = malla(new THREE.PlaneGeometry(1.25, .31), new THREE.MeshStandardMaterial({ map: rot, roughness: .5 }), -.12, .49, k * .552, tri); p.castShadow = false; if (k < 0) p.rotation.y = Math.PI; cinta([V(-1.25, .04, k * .42), V(0, .03, k * .42), V(1.1, .04, k * .42), V(1.55, .2, k * .42), V(1.62, .5, k * .42), V(1.45, .6, k * .42)], .035, lustre(COL.oro), tri); for (const x of [-.75, .6]) malla(new THREE.CylinderGeometry(.03, .03, .3, 8), lustre(COL.oro), x, .18, k * .42, tri); }
+    for (const x of [-.95, -.7, -.45, -.2]) malla(new THREE.CylinderGeometry(.018, .018, .85, 8), blanco, x, 1.1, .47, tri); malla(new THREE.CylinderGeometry(.022, .022, .82, 8).rotateZ(Math.PI / 2), blanco, -.57, 1.52, .47, tri); // reja del detenido
+    malla(new THREE.CylinderGeometry(.03, .03, 1.1, 8), negro, -1.12, 1.6, 0, tri); malla(new THREE.BoxGeometry(.2, .06, .8), negro, -1.12, 2.13, 0, tri);
+    const luces = ['#FF2440', '#2468FF'].map((c, i) => malla(new THREE.CapsuleGeometry(.09, .2, 6, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#0b0b16', emissive: c, emissiveIntensity: 1 }), -1.12, 2.22, i ? .2 : -.2, tri)), halos = luces.map((l, i) => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: tHalo, color: i ? '#3D7BFF' : '#FF3350', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.copy(l.position); h.scale.setScalar(1.7); tri.add(h); return h; });
+    const patas = [], reno = (x, z, guia) => { const g = new THREE.Group(); g.position.set(x, 0, z); tri.add(g); const b = malla(new THREE.CapsuleGeometry(.19, .46, 6, 14).rotateZ(Math.PI / 2), cafe, 0, .74, 0, g); b.scale.y = 1; const cu = malla(new THREE.CapsuleGeometry(.095, .3, 4, 10), cafe, .4, 1, 0, g); cu.rotation.z = -.5; malla(G.esfera, cafe, .55, 1.22, 0, g).scale.set(.2, .135, .13);
+      malla(G.esfera, guia ? new THREE.MeshStandardMaterial({ color: '#C1121F', emissive: '#FF2A2A', emissiveIntensity: 1.3 }) : M.choco, .75, 1.21, 0, g).scale.setScalar(guia ? .065 : .042); malla(new THREE.TorusGeometry(.13, .035, 8, 20), rojo, .37, .93, 0, g).rotation.set(Math.PI / 2 - .2, .5, 0); malla(G.esfera, blanco, -.44, .84, 0, g).scale.setScalar(.075);
+      for (const k of [-1, 1]) { malla(G.esfera, M.choco, .62, 1.27, k * .1, g).scale.setScalar(.022); cinta([V(.47, 1.32, k * .06), V(.4, 1.5, k * .16), V(.44, 1.72, k * .24)], .018, M.choco, g, false, 14); cinta([V(.41, 1.5, k * .16), V(.55, 1.62, k * .2)], .014, M.choco, g, false, 8); for (const px of [-.24, .24]) { const p = new THREE.Group(); p.position.set(px, .62, k * .11); g.add(p); malla(new THREE.CylinderGeometry(.045, .032, .6, 8), cafe, 0, -.29, 0, p); malla(new THREE.CylinderGeometry(.045, .05, .07, 8), M.choco, 0, -.58, 0, p); p.userData.f = (px > 0 ? 0 : 2) + (k > 0 ? 1 : 0); patas.push(p); } }
+      cinta([V(1.2, .8, z * .4), V(x * .6, .85, z * .8), V(x, .92, z)], .014, lustre(COL.oro), tri, false, 14); };
+    reno(2.35, -.32); reno(2.35, .32); reno(3.6, 0, true);
+    const sirena = new THREE.PointLight('#FF2440', 0, 11, 1.4), g = new THREE.Group(); g.add(tri, santa, sirena, ...duendes.map(d => d.m)); return { g, tri, santa, duendes, verDuendes: si => duendes.forEach(d => { d.m.visible = si; }), luces, halos, patas, sirena };
+  };
+  const casaHijo = () => { hijo.visible = true; hijo.position.set(.85, .05, -.95); hijo.rotation.set(0, -.35, 0); hijo.userData.base = .05; curitas.visible = esposas.visible = false; };
+  const limpiarCine = () => { cine = null; bala && esc.remove(bala); bala = null; globo.classList.remove('ver'); if (villano) { casa.remove(villano); personajes.splice(personajes.indexOf(villano), 1); villano = null; } piezas.forEach(p => esc.remove(p)); piezas = []; if (patrulla) esc.remove(patrulla.g); casaHijo(); };
   const hablar = (texto, quien, alto, grito) => { globo.textContent = texto; globo.classList.toggle('grito', !!grito); globo.classList.add('ver'); cine.habla = { quien, alto }; };
   const callar = () => { globo.classList.remove('ver'); cine.habla = null; };
   const desmoronar = () => {
     hijo.updateWorldMatrix(true, true); const c = hijo.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0));
-    hijo.traverse(o => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry, o.material); o.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.userData = { v: V(azar(.2, 1.5), azar(1, 3), azar(-1, .9)), w: V(azar(-7, 7), azar(-7, 7), azar(-7, 7)) }; esc.add(m); piezas.push(m); });
+    hijo.traverse(o => { if (!o.isMesh || o.parent === curitas || o.parent === esposas) return; const m = new THREE.Mesh(o.geometry, o.material); o.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.userData = { p0: m.position.clone(), q0: m.quaternion.clone(), v: V(azar(.2, 1.5), azar(1, 3), azar(-1, .9)), w: V(azar(-7, 7), azar(-7, 7), azar(-7, 7)) }; esc.add(m); piezas.push(m); });
     hijo.visible = false; fiesta(c, ['#B4672F', '#8A4A1E', '#D99A5B'], 90, 1.1); fiesta(c, ['#FFFFFF', '#DDE7FF'], 60, 1.2);
   };
   /* guion: [segundo, acción] */
@@ -311,8 +368,62 @@ function crear() {
     [6, () => hablar('¡Feliz Navidad, inmundo animal!', villano, 1.52)],
     [9, () => hablar('¡JA, JA, JA, JA!', villano, 1.52, true)],
     [11.3, () => { callar(); tirar(); }], [11.8, () => tirar()], [12.3, () => tirar(true)],
-    [13.6, () => { decir('Y así terminó la galletita.'); fiesta(villano.getWorldPosition(V(0, 0, 0)).add(V(0, 1.5, 0))); }],
+    [13.6, () => { decir('Y así terminó la galletita…'); fiesta(villano.getWorldPosition(V(0, 0, 0)).add(V(0, 1.5, 0))); }],
+    [15.3, () => { decir('¿Se oye una sirena?'); piezas.forEach(p => { const u = p.userData; u.p1 = p.position.clone(); u.q1 = p.quaternion.clone(); }); }],
+    [17, () => { piezas.forEach(p => esc.remove(p)); piezas = []; hijo.visible = curitas.visible = true; hijo.userData.brinca = .6; fiesta(hijo.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0)), ['#FFFFFF', '#FFC857'], 24, .7); }],
+    [18, () => { decir('¡Llegó la patrulla navideña, con duendes y todo!'); abre = 1; }],
+    [22.2, () => hablar('¡Policía del Polo Norte! ¡Quedas arrestada!', patrulla.santa, 1.72)],
+    [23.6, () => { esposas.visible = true; hijo.userData.brinca = .4; }],
+    [25.3, () => hablar('¡Andando, galletita!', patrulla.duendes[0].m, 1.05)],
+    [27, () => callar()],
+    [27.9, () => hablar('¡Regresaré por más!', hijo, 1.05, true)],
+    [31.2, () => hablar('¡Jo, jo, jo!', patrulla.santa, 1.72)],
   ];
+  const EJE_Y = V(0, 1, 0), giroY = new THREE.Quaternion(), FIN = 33, ATERRIZA = V(3.7, 0, FO / 2 + 2.7);
+  const baja = new THREE.CatmullRomCurve3([V(-24, 14, -3), V(-13, 9.5, 4), V(-4, 4.6, FO / 2 + 3.4), V(1.2, 1.1, FO / 2 + 2.8), ATERRIZA]), sube = new THREE.CatmullRomCurve3([ATERRIZA, V(6.2, .7, FO / 2 + 2.6), V(10.5, 4, 3.2), V(16, 8.6, -2), V(25, 15, -12)]);
+  const arresto = (t, dt, tramo) => { // segunda parte: afuera, con la patrulla
+    const P = patrulla, F = FO / 2, u = villano.userData, h = hijo.userData, S = P.santa, su = S.userData, z0 = (a, b) => a.clone().lerp(b, 1);
+    const vuela = t < 21 || t > 28.6, e = t < 21 ? 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - 17.8) / 3.2)), 2) : Math.pow(Math.min(1, Math.max(0, (t - 28.6) / 4)), 1.7), cur = t < 21 ? baja : sube;
+    P.tri.position.copy(cur.getPoint(e)); const g = cur.getTangent(Math.min(.999, e)); P.tri.rotation.set(0, -Math.atan2(g.z, g.x), 0); P.tri.rotateZ(Math.atan2(g.y, Math.hypot(g.x, g.z)) * (t < 21 ? .75 * (1 - tramo(20.2, 21)) : .8)); if (vuela) P.tri.position.y += Math.sin(t * 5) * .05;
+    for (const p of P.patas) p.rotation.z = vuela ? Math.sin(t * 11 + p.userData.f * 1.57) * .65 : 0; P.tri.updateMatrixWorld(true);
+    const asiento = x => P.tri.localToWorld(V(x, .42, 0)), rumbo = P.tri.rotation.y + Math.PI / 2, salto = (a, b, k, y) => { const p = z0(a, a).lerp(b, k); p.y += Math.sin(k * Math.PI) * y; return p; };
+    const pieS = V(.55, 0, F + 1.95), pieG = V(-.35, 0, F + 1.35), lado = V(3.3, 0, F + 3.95), rodear = (a, b, k) => { const p = a.clone().lerp(b, k); p.z = lerp(a.z, b.z, 1 - (1 - k) ** 2.4); return p; }, // rodean el trineo sin tocarlo
+      paso1 = Math.abs(Math.sin(t * 9)) * .07;
+    // Santa: baja del trineo, arresta y regresa
+    let a = tramo(21, 22), b = tramo(25.4, 27), c = tramo(27, 27.6);
+    if (a < 1) S.position.copy(salto(asiento(.3), pieS, a, 1)); else if (b < 1) { S.position.copy(rodear(pieS, lado, b)); S.position.y = b > 0 ? paso1 : 0; } else S.position.copy(c < 1 ? salto(lado, asiento(.3), c, .7) : asiento(.3));
+    S.rotation.y = a < 1 ? lerp(rumbo, Math.PI + .95, a) : b <= 0 ? Math.PI + .95 + .9 * tramo(22.2, 22.8) : c <= 0 ? .95 : lerp(.95, rumbo, c);
+    su.brazos[0].rotation.x = -1.5 * (tramo(22, 22.5) - tramo(25, 25.6)); su.brazos[1].rotation.x = vuela && t > 28 ? -2.4 + Math.sin(t * 8) * .3 : -.9 * (c >= 1 || a <= 0 ? 1 : 0); su.pj.forEach((p, i) => { p.rotation.x = b > 0 && b < 1 ? Math.sin(t * 9 + i * Math.PI) * .6 : a <= 0 || c >= 1 ? -1.35 : 0; }); su.cab.rotation.x = t > 31.2 ? Math.sin(t * 16) * .1 : 0;
+    // la galletita sale con las manos arriba y termina tras la reja
+    const s1 = tramo(20.9, 22), j = tramo(27, 27.6), ga = V(0, .05, .9); h.brazo.rotation.z = esposas.visible ? -.98 : 1.1 + Math.sin(t * 16) * .12;
+    const q = s1 < 1 ? ga.lerp(pieG, s1) : b < 1 ? rodear(pieG, lado.clone().add(V(-.75, 0, .1)), b) : j < 1 ? salto(lado.clone().add(V(-.75, 0, .1)), asiento(-.55), j, .7) : asiento(-.55);
+    hijo.position.set(q.x, 0, q.z); h.base = q.y + ((s1 > 0 && s1 < 1) || (b > 0 && b < 1) ? paso1 : 0); hijo.rotation.y = b <= 0 ? .55 * s1 : j <= 0 ? .95 : j < 1 ? .5 : P.tri.rotation.y + .35 + (t > 27.9 && t < 31 ? Math.sin(t * 18) * .08 : 0);
+    hijo.position.y = h.base + Math.abs(Math.sin(h.brinca * Math.PI * 2)) * .32 * h.brinca;
+    // los duendes saltan del trineo, rodean a la galletita, la escoltan y vuelven a su lugar
+    P.duendes.forEach((d, i) => {
+      const m = d.m, w = m.userData, sale = tramo(20.8 + i * .15, 21.8 + i * .15), va = tramo(25.4, 27), sube = tramo(27 + i * .12, 27.7 + i * .12), silla = P.tri.localToWorld(d.silla.clone()), fin = lado.clone().add(d.junto), arriba = sale <= 0 || sube >= 1, camina = va > 0 && va < 1;
+      m.position.copy(arriba ? silla : sale < 1 ? salto(silla, d.puesto, sale, .9) : sube > 0 ? salto(fin, silla, sube, .8) : rodear(d.puesto, fin, va)); if (camina) m.position.y = Math.abs(Math.sin(t * 13 + i)) * .07; else if (!arriba && va <= 0 && sale >= 1) m.position.y = Math.abs(Math.sin(t * 7 + i * 1.3)) * .05;
+      if (arriba) m.quaternion.copy(P.tri.quaternion).multiply(giroY.setFromAxisAngle(EJE_Y, Math.PI / 2 - (i ? 0 : .9))); else m.rotation.set(0, sale < 1 ? lerp(rumbo, d.gira, sale) : va > 0 ? 1 : d.gira, 0);
+      w.pj.forEach((p, k) => { p.rotation.x = camina ? Math.sin(t * 13 + k * Math.PI) * .8 : arriba && i ? -1.2 : 0; p.rotation.z = arriba && d.jinete ? (k ? .5 : -.5) : 0; });
+      w.brazos[1].rotation.x = arriba ? -2.3 + Math.sin(t * 9 + i) * .35 : camina ? -1.2 : -1.35 + Math.sin(t * 8 + i) * .2; w.brazos[0].rotation.x = arriba ? -.9 : camina ? Math.sin(t * 13) * .6 : i === 1 ? -1.4 : -.2; w.cab.rotation.z = Math.sin(t * 5 + i * 2) * .07;
+    });
+    if (a <= 0 || c >= 1) S.quaternion.copy(P.tri.quaternion).multiply(giroY.setFromAxisAngle(EJE_Y, Math.PI / 2)); // sentados, se inclinan con el trineo
+    if (j >= 1) hijo.quaternion.copy(P.tri.quaternion).multiply(giroY.setFromAxisAngle(EJE_Y, .35 + (t > 27.9 && t < 31 ? Math.sin(t * 18) * .08 : 0)));
+    // el muñeco se asoma a la puerta y se despide
+    const m = tramo(25.6, 27); villano.position.x = 0; villano.position.z = lerp(.4, F + .45, m); villano.rotation.y = .35 * m; u.base = m > 0 && m < 1 ? paso1 : t > 28.6 ? Math.abs(Math.sin(t * 6)) * .1 : 0; villano.visible = t > 25.4;
+    // cámara: cielo, arresto de cerca y despegue
+    const f = Math.min(1.9, factor()), T3 = P.tri.position; let pos, mira, fov = 46;
+    if (t < 21.3) { const k = tramo(19.2, 21); pos = V(2.4, 2.2 + (f - 1) * 3.4, F + 2.7 + 8.6 * f); mira = T3.clone().add(V(1, .8, 0)).lerp(V(2.6, 1.3, F + 1), k); }
+    else if (t < 25.4) { pos = V(.1, 1.35, F + 1.6 + 3.5 * Math.min(1.45, f)); mira = V(.1, .92, F + 1.5); }
+    else if (t < 27) { const k = tramo(25.4, 27); pos = V(lerp(.9, 2.7, k), 1.7, F + 3.9 + 4 * Math.min(1.5, f)); mira = V(lerp(.4, 2.7, k), .85, F + 2.4); }
+    else { const k = tramo(28.6, 31); pos = V(2.4, 2 - k * .6 + (f - 1) * 3.4, F + 2.7 + 8.2 * f); mira = V(2.5, 1.2, F + 1).lerp(T3.clone().add(V(0, 1, 0)), k); fov = lerp(46, 34, tramo(30, 32.5)); }
+    cam.position.copy(pos); cam.lookAt(mira); cam.fov = fov;
+  };
+  const terminar = () => {
+    cine = null; callarYa(); abre = 0; modo = 'fuera'; hijo.visible = false; if (patrulla) esc.remove(patrulla.g); villano.visible = true; villano.userData.base = 0; villano.position.set(0, 0, FO / 2 + .45);
+    Object.assign(giro, { y: .25, p: .1, d: 14, ty: .25, tp: .13, td: 13.5 }); botones(); decir('La galletita va camino al Polo Norte… y prometió volver. Si cierras la casita, regresa.');
+  };
+  const callarYa = () => globo.classList.remove('ver');
   const tirar = ultimo => {
     if (bala) esc.remove(bala); const p = villano.userData.pistola.getWorldPosition(V(0, 0, 0)), d = hijo.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0));
     p.addScaledVector(d.clone().sub(p).normalize(), .6); bala = malla(G.esfera, M.glas, 0, 0, 0, esc); bala.scale.setScalar(ultimo ? .13 : .08); bala.userData = { a: p, b: d, t: 0, ultimo }; cine.retro = 1; fiesta(p, ['#FFFFFF'], 12, .5);
@@ -328,17 +439,21 @@ function crear() {
     const rie = t > 9 && t < 11.2, dice = t > 6 && t < 8.6; u.cab.rotation.x = rie ? -.38 + Math.sin(t * 22) * .07 : dice ? Math.sin(t * 9) * .06 : 0; u.torso.rotation.z = rie ? Math.sin(t * 24) * .05 : 0; u.torso.position.y = .92 + (rie ? Math.abs(Math.sin(t * 12)) * .035 : 0);
     u.bocota.scale.y = rie ? .055 + Math.abs(Math.sin(t * 12)) * .035 : dice ? .02 + Math.abs(Math.sin(t * 13)) * .035 : .02; c.retro = Math.max(0, (c.retro || 0) - dt * 4); u.pistola.position.z = .3 - c.retro * .12; u.pistola.rotation.x = -1.25 * tramo(13.2, 13.9); // la levanta en señal de victoria
     // la galletita lo ve entrar y tiembla
-    const g = tramo(3.4, 4.6); if (hijo.visible) { hijo.position.x = lerp(.85, s, g) + (t > 4.4 ? Math.sin(t * 46) * .012 : 0); hijo.position.z = lerp(-.95, -.2, g); hijo.rotation.y = lerp(-.35, -Math.PI / 2 + .55, g); hijo.userData.brazo.rotation.z = t > 4.4 ? 1.5 + Math.sin(t * 20) * .3 : .6; }
+    const g = tramo(3.4, 4.6); if (hijo.visible && t < 17.7) { hijo.position.x = lerp(.85, s, g) + (t > 4.4 ? Math.sin(t * 46) * .012 : 0); hijo.position.z = lerp(-.95, -.2, g); hijo.rotation.y = lerp(-.35, -Math.PI / 2 + .55, g); hijo.userData.brazo.rotation.z = t > 4.4 ? 1.5 + Math.sin(t * 20) * .3 : .6; }
     if (bala) { const b = bala.userData; b.t += dt / .16; bala.position.lerpVectors(b.a, b.b, Math.min(1, b.t)); if (b.t >= 1) { esc.remove(bala); bala = null; if (b.ultimo) { desmoronar(); temblor = .5; } else { fiesta(b.b, ['#FFFFFF', '#DDE7FF'], 26, .7); hijo.userData.brinca = .5; } } }
+    if (t >= 15.3 && t < 17.05) { const k = tramo(15.5, 16.95); for (const p of piezas) { const o = p.userData; if (!o.p1) continue; p.position.lerpVectors(o.p1, o.p0, k); p.position.y += Math.sin(k * Math.PI) * .35; p.quaternion.slerpQuaternions(o.q1, o.q0, k); } } // las migajas se rearman
+    { const f = .5 + .5 * Math.sin(t * 6.3), on = tramo(15, 16); patrulla.sirena.color.setRGB(f, .08, 1 - f); patrulla.sirena.intensity = on * (t < 17.7 ? 9 : 16) * (1 - tramo(30, 32)); patrulla.g.visible = true; patrulla.tri.visible = patrulla.santa.visible = t >= 17.7; patrulla.verDuendes(t >= 17.7); patrulla.luces.forEach((l, i) => { const v = i ? 1 - f : f; l.material.emissiveIntensity = .15 + v * 1.6; patrulla.halos[i].material.opacity = v * .8; }); if (t < 17.7) patrulla.sirena.position.set(0, 1.7, F - .5); else patrulla.tri.localToWorld(patrulla.sirena.position.set(-1, 2.3, .6)); }
     // cámara: lo sigue por el camino y entra detrás de él
-    const k = tramo(.2, 2.4), q = tramo(2.8, 4.8), fin = tramo(14.2, 15.4), [pd, ld] = poseDentro();
+    const k = tramo(.2, 2.4), q = tramo(2.8, 4.8);
     const pos = V(3.6, 2.6, F + 9.5).lerp(V(1.1, 2.1, F + 4.9), k).lerp(V(0, 1.2, F - .42), q), mira = V(0, 1.2, lerp(F + 3.5, F, k)).lerp(V(0, .88, -.25), q); if (t > 11.2 && t < 12.7 && !calma) pos.x += Math.sin(t * 60) * .008;
-    cam.position.copy(pos.lerp(pd, fin)); cam.lookAt(mira.lerp(ld, fin)); cam.fov = lerp(LENTE.fuera + 6, LENTE.dentro * (cam.aspect < .8 ? 1.2 : 1), q);
+    cam.position.copy(pos); cam.lookAt(mira); cam.fov = lerp(LENTE.fuera + 6, LENTE.dentro * (cam.aspect < .8 ? 1.2 : 1), q);
+    if (t >= 17.7) arresto(t, dt, tramo);
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     if (c.habla) { const p = c.habla.quien.getWorldPosition(V(0, 0, 0)); p.y += c.habla.alto; p.project(cam); const w = globo.offsetWidth / 2 + 12, x = (p.x + 1) / 2 * innerWidth, X = Math.max(w, Math.min(innerWidth - w, x)); globo.style.transform = `translate(${X}px,${Math.max(globo.offsetHeight + 84, (1 - p.y) / 2 * innerHeight)}px) translate(-50%,-100%)`; globo.style.setProperty('--cola', `${Math.max(12, Math.min(88, 50 + (x - X) / globo.offsetWidth * 100))}%`); }
-    if (t >= 15.4) { cine = null; abre = 0; modo = 'dentro'; Object.assign(vista, { y: 0, p: -.04, ty: 0, tp: -.04 }); u.base = .05; botones(); decir('Y así terminó la galletita. Si cierras la casita, sale otra del horno.'); }
+    if (t >= FIN) terminar();
   };
   const venganza = d => {
-    if (grande) cerrar(); abrir(); limpiarCine(); villano = crearVillano(d); personajes.push(villano); cine = { t: calma ? 4.55 : 0 }; if (calma) abre = puerta = 1; modo = 'cine'; botones(); decir('El ganador llegó a la casita…');
+    if (grande) cerrar(); abrir(); limpiarCine(); villano = crearVillano(d); personajes.push(villano); patrulla ??= crearPatrulla(); patrulla.tri.visible = patrulla.santa.visible = false; patrulla.verDuendes(false); esc.add(patrulla.g); cine = { t: calma ? 4.55 : 0 }; if (calma) abre = puerta = 1; modo = 'cine'; botones(); decir('El ganador llegó a la casita…');
   };
 
   /* ================= CUADRO ================= */
@@ -354,7 +469,7 @@ function crear() {
     amigo.userData.brazo.rotation.z = .55 + Math.sin(T * 5) * .35; hijo.userData.brazo.rotation.z = .5 + Math.sin(T * 6 + 1) * .4;
     for (const p of personajes) { const u = p.userData; u.brinca = Math.max(0, u.brinca - dt * 1.5); p.position.y = u.base + Math.abs(Math.sin(u.brinca * Math.PI * 2)) * .32 * u.brinca; }
     if (grande) {
-      for (const p of piezas) { const u = p.userData; if (u.quieta) continue; u.v.y -= 6.5 * dt; p.position.addScaledVector(u.v, dt); p.rotation.x += u.w.x * dt; p.rotation.y += u.w.y * dt; p.rotation.z += u.w.z * dt; p.position.x = Math.max(-1.95, Math.min(1.95, p.position.x)); p.position.z = Math.max(-1.6, Math.min(1.8, p.position.z)); if (p.position.y < .11) { p.position.y = .11; u.v.set(u.v.x * .5, -u.v.y * .3, u.v.z * .5); u.w.multiplyScalar(.45); if (u.v.length() < .35) u.quieta = true; } }
+      for (const p of piezas) { const u = p.userData; if (u.quieta || u.p1) continue; u.v.y -= 6.5 * dt; p.position.addScaledVector(u.v, dt); p.rotation.x += u.w.x * dt; p.rotation.y += u.w.y * dt; p.rotation.z += u.w.z * dt; p.position.x = Math.max(-1.95, Math.min(1.95, p.position.x)); p.position.z = Math.max(-1.6, Math.min(1.8, p.position.z)); if (p.position.y < .11) { p.position.y = .11; u.v.set(u.v.x * .5, -u.v.y * .3, u.v.z * .5); u.w.multiplyScalar(.45); if (u.v.length() < .35) u.quieta = true; } }
       for (const s of llamas) { const f = (s.userData.f + T * .9) % 1, i = s.userData.f * 40; s.position.set(Math.sin(i) * .2 * (1 - f), .16 + f * .55, .06); s.scale.setScalar(.42 * (1 - f * .75)); s.material.color.setHSL(.11 - f * .09, 1, .5); s.material.opacity = (1 - f) * .8; }
       foquitos.forEach((b, i) => { b.material.emissiveIntensity = 1.15 + Math.sin(T * 2.4 + i * 1.7) * .75; });
       for (let i = 0; i < NC; i++) { let y = pc[i * 3 + 1] - dt * (.55 + i % 5 * .12); if (y < 0) y = 12; pc[i * 3 + 1] = y; pc[i * 3] += Math.sin(T + i) * dt * .15; const x = pc[i * 3], z = pc[i * 3 + 2]; if (Math.abs(x) < 2.9 && Math.abs(z) < 2.8 && y < 5) pc[i * 3 + 1] = 12; } gc.attributes.position.needsUpdate = true; // no nieva dentro
