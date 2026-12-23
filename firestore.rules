@@ -37,6 +37,38 @@ service cloud.firestore {
       allow read: if esAdmin() || (request.auth != null && request.auth.token.email == correo);
       allow write: if esAdmin();
     }
+    // batalla de nieve en equipo: solo entre personas del equipo, sin correos
+    function esJugador() { return esAdmin() || esEditor(); }
+    match /enlinea/{uid} {
+      allow read: if esJugador();
+      allow create, update: if esJugador() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'nombre', 'sala', 'visto'])
+        && request.resource.data.uid == uid && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+      allow delete: if request.auth != null && uid == request.auth.uid;
+    }
+    match /invitaciones/{uid} {
+      allow read, delete: if request.auth != null && uid == request.auth.uid;
+      allow create, update: if esJugador() && request.resource.data.de == request.auth.uid
+        && request.resource.data.keys().hasOnly(['de', 'nombre', 'sala', 'ts'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+    }
+    match /salas/{sala} {
+      function entraSolo() { // sumarse a una sala con lugar, sin tocar nada más
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dentro', 'nombres'])
+          && request.resource.data.dentro.removeAll(resource.data.dentro) == [request.auth.uid]
+          && request.resource.data.dentro.hasAll(resource.data.dentro);
+      }
+      allow read: if esJugador();
+      allow create: if esJugador() && request.resource.data.dentro == [request.auth.uid];
+      allow update: if esJugador() && request.resource.data.dentro.size() <= 4
+        && (request.auth.uid in resource.data.dentro || entraSolo());
+      allow delete: if esJugador() && (request.auth.uid in resource.data.dentro || resource.data.dentro.size() == 0);
+      match /jugadas/{j} {
+        allow read, delete: if esJugador();
+        allow create: if esJugador() && request.resource.data.de == request.auth.uid
+          && request.resource.data.keys().hasOnly(['de', 'r', 't', 'n', 'k', 'x', 'y', 'tipo', 'arma', 'id']);
+      }
+    }
     // todo lo demás, cerrado
     match /{document=**} {
       allow read, write: if false;

@@ -9,12 +9,13 @@
    parrillas/{AAAA-MM}/partes/*    logos (l0…) y el HTML original en trozos (h0…)
    parrillas/{AAAA-MM}/registro/*  quién hizo qué y cuándo (solo lo lee la administración)
    equipo/{correo}                 {nombre}: quién puede trabajar la parrilla
+   enlinea/, invitaciones/, salas/ batalla de nieve en equipo (batalla-equipo.js), sin correos
    ========================================================= */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
   sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc, writeBatch, onSnapshot,
-  serverTimestamp, FieldPath, deleteField, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  serverTimestamp, FieldPath, deleteField, query, orderBy, limit, where, updateDoc, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { FIREBASE, ADMIN_UIDS } from './nube-config.js?v=2';
 
 const configurada = FIREBASE.projectId && FIREBASE.projectId !== 'PENDIENTE';
@@ -137,5 +138,33 @@ window.MailoNube = {
     lote.delete(doc(db, 'parrillas', id));
     await lote.commit();
   }
+};
+
+/* ---------- batalla en equipo: quién está en línea, invitaciones, salas y jugadas ----------
+   Cuida la cuota gratuita que comparte con la parrilla: un aviso de presencia cada 2 min
+   y un documento por jugada (no por cuadro). */
+let desfase = 0; // reloj del servidor menos el de esta computadora
+const yo = () => rol ? { uid: usuario.uid, nombre: (info().usuario.nombre || 'Equipo').split('@')[0].slice(0, 40) } : null;
+const ref = (...r) => doc(db, ...r), ms = v => v?.toMillis?.() || 0;
+window.MailoNube.juego = {
+  yo, ahora: () => Date.now() + desfase,
+  latir: async (sala = '') => {
+    const a = Date.now(), r = ref('enlinea', usuario.uid); await setDoc(r, { ...yo(), sala, visto: serverTimestamp() });
+    const b = Date.now(); if (b - a < 4000) { const v = ms((await getDoc(r)).data()?.visto); if (v) desfase = v - (a + b) / 2; }
+  },
+  irse: () => deleteDoc(ref('enlinea', usuario.uid)),
+  enLinea: async () => (await getDocs(collection(db, 'enlinea'))).docs.map(d => ({ ...d.data(), visto: ms(d.data().visto) })),
+  oirEnLinea: f => onSnapshot(collection(db, 'enlinea'), q => f(q.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, visto: ms(x.visto) }; })), () => { }),
+  invitar: (uid, sala) => setDoc(ref('invitaciones', uid), { de: usuario.uid, nombre: yo().nombre, sala, ts: serverTimestamp() }),
+  oirInvitacion: f => onSnapshot(ref('invitaciones', usuario.uid), d => { const x = d.data({ serverTimestamps: 'estimate' }); f(x ? { ...x, ts: ms(x.ts) } : null); }, () => { }),
+  quitarInvitacion: () => deleteDoc(ref('invitaciones', usuario.uid)),
+  crearSala: async () => { const r = doc(collection(db, 'salas')), y = yo(); await setDoc(r, { id: r.id, dentro: [y.uid], nombres: { [y.uid]: y.nombre }, estado: 'espera', ronda: 0, creada: serverTimestamp() }); return r.id; },
+  oirSala: (id, f) => onSnapshot(ref('salas', id), d => { const x = d.data({ serverTimestamps: 'none' }); f(x ? { ...x, inicio: ms(x.inicio) } : null); }, () => f(null)),
+  entrar: id => updateDoc(ref('salas', id), 'dentro', arrayUnion(usuario.uid), new FieldPath('nombres', usuario.uid), yo().nombre),
+  dejar: id => updateDoc(ref('salas', id), 'dentro', arrayRemove(usuario.uid)),
+  iniciar: (id, { ronda, semilla, equipos }) => updateDoc(ref('salas', id), { estado: 'jugando', ronda, semilla, equipos, inicio: serverTimestamp() }),
+  jugar: (id, r, e) => setDoc(doc(collection(db, 'salas', id, 'jugadas')), { ...e, r, de: usuario.uid }),
+  oirJugadas: (id, r, f) => onSnapshot(query(collection(db, 'salas', id, 'jugadas'), where('r', '==', r)), q => q.docChanges().forEach(c => c.type === 'added' && f(c.doc.data())), () => { }),
+  borrarSala: async id => { const js = (await getDocs(collection(db, 'salas', id, 'jugadas'))).docs; for (let i = 0; i < js.length; i += 400) { const l = writeBatch(db); js.slice(i, i + 400).forEach(d => l.delete(d.ref)); await l.commit(); } await deleteDoc(ref('salas', id)); }
 };
 dispatchEvent(new Event('nube-lista'));

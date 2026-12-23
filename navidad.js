@@ -16,7 +16,7 @@
   const guardar = v => { try { localStorage.setItem(CLAVE, v ? 'si' : 'no'); } catch { } };
 
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'navidad.css?v=8'; document.head.append(css);
+  css.rel = 'stylesheet'; css.href = 'navidad.css?v=12'; document.head.append(css);
 
   /* ---------- gorro en el logo ---------- */
   document.querySelectorAll('.logo').forEach(l => l.insertAdjacentHTML('beforeend',
@@ -96,9 +96,15 @@
   botonJuego.type = 'button'; botonJuego.className = 'nv-boton';
   botonJuego.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="5.5"/><circle cx="12" cy="7" r="3.6"/><path d="M10.8 6.5h.01M13.2 6.5h.01M12 14.5h.01M12 17h.01M6.8 14 3 11.5M17.2 14l3.8-2.5"/></svg><span></span>';
   if (!portada) botones.append(botonJuego);
+  // batalla en línea, solo para el equipo (batalla-equipo.js)
+  const botonEquipo = document.createElement('button');
+  botonEquipo.type = 'button'; botonEquipo.className = 'nv-boton be-abrir';
+  botonEquipo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c.4-3.6 2.6-5.4 5.5-5.4s5.100 1.800 5.500 5.400M15.500 14.200c3.300-.500 5.500 1.200 6 4.300"/></svg><span>Jugar en equipo</span><b hidden></b>';
+  botones.append(botonEquipo);
+  import('./batalla-equipo.js?v=1').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
   const juego = () => {
     const si = raiz.classList.contains('navidad');
-    botonJuego.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);
+    botonJuego.hidden = botonEquipo.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);
     botonJuego.querySelector('span').textContent = jugar ? 'Guardar la nieve' : 'Jugar con nieve';
     window.MailoNieve?.encender(si && jugar);
   };
