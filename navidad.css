@@ -133,7 +133,7 @@
 .be-marc>span{display:grid;justify-items:center;min-width:104px}.be-viento{color:#C3C9EC;font-size:12px;white-space:nowrap}.be-vida{display:block;width:min(220px,100%);height:8px;margin:5px 0 3px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.be-vida::before{content:"";display:block;height:100%;border-radius:4px;background:var(--c);transform:scaleX(var(--v));transform-origin:0 0;transition:transform .5s}.be-marc div:last-of-type .be-vida{margin-left:auto}.be-marc div:last-of-type .be-vida::before{transform-origin:100% 0}
 .be-marc output{text-align:center;font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
 .be-lienzo{position:relative;min-height:0}
-.be-lienzo canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.be-lienzo canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.be-lienzo canvas:focus-visible{outline-offset:-3px}.be-lienzo .be-3d{pointer-events:none}
 .be-lienzo .be-av{color:#fff;position:absolute;left:50%;top:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);margin:0;padding:10px 18px;border-radius:16px;background:rgba(11,15,46,.88);text-align:center;font-size:15px;pointer-events:none}
 .be-panel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;padding:12px 18px 14px;background:#141A45}
 .be-panel h4{margin:0 0 8px;font-size:14px;font-weight:500;color:#C3C9EC;font-family:inherit;letter-spacing:0}
@@ -173,3 +173,6 @@
 /* con un juego a pantalla completa, lo de atrás no se dibuja: los desenfoques y el fondo 3D frenaban el juego */
 html.cs-abierta body{visibility:hidden}html.cs-abierta dialog[open],html.cs-abierta .be-invita{visibility:visible}
 html.cs-abierta body *:not(dialog,dialog *){animation-play-state:paused!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important}
+/* 15 armas: en pantallas amplias, dos filas de fichas; en las demás, una tira que se desliza */
+@media (min-width:1000px) and (min-height:561px){.be-armas{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.be-armas .be-op{grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:center;justify-items:start;text-align:left;min-height:56px;padding:4px 3px 4px 5px}.be-armas .be-op canvas{grid-row:1/3;width:31px;height:26px}.be-armas .be-op span{align-self:end;font-size:11px;line-height:1.15;letter-spacing:-.01em;hyphens:none}.be-armas .be-op small{align-self:start;font-size:11px}}
+@media (max-width:999px),(max-height:560px){.be-armas{display:flex;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4A5398 transparent}.be-armas .be-op{flex:0 0 88px}}

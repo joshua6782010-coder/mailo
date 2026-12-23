@@ -7,7 +7,7 @@
    solo + - * / y raíz cuadrada, que dan igual en cualquier navegador.
    Coordenadas: x a la derecha, y hacia arriba; el agua sube desde abajo.
    ========================================================= */
-export const TPS = 20, ANCHO = 1800, ALTO = 760, MURO = ANCHO / 2, GRUESO = 26, FIGURAS = 7, PREPARA = 30 * TPS, TURNO = 25 * TPS, RETIRADA = 3 * TPS, LIMITE = 15 * 60 * TPS, FUERZA = 21, RADIO = 14;
+export const TPS = 20, ANCHO = 1800, ALTO = 760, MURO = ANCHO / 2, GRUESO = 26, FIGURAS = 7, PREPARA = 30 * TPS, TURNO = 25 * TPS, RETIRADA = 5 * TPS, LIMITE = 15 * 60 * TPS, FUERZA = 21, RADIO = 14;
 const G = .36, SUBITA = 7; // turnos por persona antes de que empiece a subir el agua
 
 export const TIPOS = {
@@ -17,15 +17,24 @@ export const TIPOS = {
   duende:   { nombre: 'Duende',    nota: 'Pega más fuerte',   hp: 48, paso: 2.5, salto: 1.05, tiro: 1.25 }
 };
 /* costo en copos (0 = la tienes desde el inicio); espera = turnos propios entre usos */
-export const ARMAS = {
-  bazuca:    { nombre: 'Bazuca de nieve', nota: 'El viento la desvía',  costo: 0, golpe: 46, area: 52, empuje: 9 },
-  esfera:    { nombre: 'Esfera granada',  nota: 'Rebota y truena',      costo: 0, golpe: 48, area: 58, empuje: 10, mecha: 60 },
-  baston:    { nombre: 'Bastonazo',       nota: 'De cerca, al agua',    costo: 0, golpe: 24, area: 0,  empuje: 13, cerca: true },
-  carambano: { nombre: 'Carámbano',       nota: 'Vuela recto',          costo: 2, golpe: 50, area: 26, empuje: 7,  recto: true },
-  pinata:    { nombre: 'Piñata',          nota: 'Se parte en 5',        costo: 3, golpe: 26, area: 38, empuje: 7,  hijos: 5 },
-  trineo:    { nombre: 'Trineo aéreo',    nota: 'Lluvia de regalos',    costo: 4, golpe: 30, area: 42, empuje: 8,  cielo: true, espera: 2 },
-  mega:      { nombre: 'Mega regalo',     nota: 'Explosión gigante',    costo: 5, golpe: 78, area: 105, empuje: 14, mecha: 70, espera: 3 }
+export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segundo); las que no tienen, truenan al chocar
+  bazuca:    { nombre: 'Bazuca de nieve', nota: 'El viento la desvía',         costo: 0, golpe: 46, area: 52, empuje: 9 },
+  esfera:    { nombre: 'Esfera granada',  nota: 'Rebota y truena a los 5 s',   costo: 0, golpe: 48, area: 58, empuje: 10, mecha: 100 },
+  baston:    { nombre: 'Bastonazo',       nota: 'De cerca, al agua',           costo: 0, golpe: 24, area: 0,  empuje: 13, cerca: true },
+  rafaga:    { nombre: 'Ráfaga',          nota: 'Cinco bolas de un tiro',      costo: 2, golpe: 15, area: 18, empuje: 5,  recto: true, balas: 5 },
+  carambano: { nombre: 'Carámbano',       nota: 'Vuela recto',                 costo: 2, golpe: 50, area: 26, empuje: 7,  recto: true },
+  chimenea:  { nombre: 'Chimenea mágica', nota: 'Te lleva a otro lugar y todavía puedes disparar', costo: 2, golpe: 0, area: 0, empuje: 0, cielo: 1, mueve: true, espera: 3 },
+  pinata:    { nombre: 'Piñata',          nota: 'Rebota 4 s y se parte en 5',  costo: 3, golpe: 26, area: 38, empuje: 7,  hijos: 5, mecha: 80 },
+  vela:      { nombre: 'Vela dinamita',   nota: 'Déjala a tus pies y corre: truena a los 6 s', costo: 3, golpe: 72, area: 84, empuje: 13, mecha: 120, deja: true },
+  bola:      { nombre: 'Bola gigante',    nota: 'Rueda cuesta abajo y truena a los 6 s', costo: 3, golpe: 56, area: 72, empuje: 12, mecha: 120, roce: .985, bote: .3 },
+  reno:      { nombre: 'Reno loco',       nota: 'Corre, salta y truena al topar con un rival', costo: 4, golpe: 60, area: 66, empuje: 12, mecha: 160, corre: true, espera: 1 },
+  trineo:    { nombre: 'Trineo aéreo',    nota: 'Lluvia de regalos',           costo: 4, golpe: 30, area: 42, empuje: 8,  cielo: 5, espera: 2 },
+  estrella:  { nombre: 'Estrella fugaz',  nota: 'Cae del cielo donde toques',  costo: 5, golpe: 66, area: 78, empuje: 13, cielo: 1, espera: 2 },
+  mega:      { nombre: 'Mega regalo',     nota: 'Explosión gigante a los 7 s', costo: 5, golpe: 78, area: 105, empuje: 14, mecha: 140, espera: 3 },
+  napalm:    { nombre: 'Ataque napalm',   nota: 'Cae del cielo y deja fuego que quema', costo: 5, golpe: 16, area: 30, empuje: 6, cielo: 5, hijos: 3, quema: 110, espera: 3 },
+  santa:     { nombre: 'Granada santa',   nota: 'La más grande: truena a los 8 s', costo: 6, golpe: 92, area: 128, empuje: 16, mecha: 160, espera: 4 }
 };
+export const directa = W => !!(W.cerca || W.recto || W.cielo || W.deja || W.corre); // no se carga fuerza
 export const MEJORA = [0, 2, 3]; // costo de subir a nivel 2 y 3
 const N_GOLPE = [1, 1.25, 1.55], N_AREA = [1, 1.12, 1.25];
 
@@ -79,10 +88,16 @@ const aplicar = (s, e, fx) => {
   else if (e.k === 'fuego' && tiene(ARMAS, e.arma) && lista(j, e.arma)) {
     const W = ARMAS[e.arma], n = j.armas[e.arma] - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t };
     let vx = e.x / 100, vy = e.y / 100; const v = Math.sqrt(vx * vx + vy * vy); if (v > FUERZA) { vx *= FUERZA / v; vy *= FUERZA / v; } if (!W.cielo && vx) f.dir = vx < 0 ? -1 : 1;
+    if (W.mueve) { // cambia de lugar sin gastar el tiro
+      const x = tope(e.x, 20, ANCHO - 20); let y = ALTO; while (y > s.agua && !solido(s, x, y - 1)) y--; if (y <= s.agua + 4) return;
+      fx.push({ k: 'humo', x: f.x, y: f.y }, { k: 'humo', x, y }); f.x = f.px = x; f.y = f.py = y; f.vx = f.vy = 0; f.quieta = true; A.anda = 0; A.movio = true; j.usos[e.arma] = j.turnos + W.espera; return;
+    }
     if (W.espera) j.usos[e.arma] = j.turnos + W.espera; A.anda = 0; A.retira = s.t + RETIRADA; s.fase = 'vuela'; j.flojo = 0;
-    if (W.cielo) { const x = tope(e.x, 30, ANCHO - 30); for (let k = -2; k <= 2; k++) s.tiros.push({ ...base, x: x + k * 34, y: ALTO + 60 + (k + 2) * 26, vx: 0, vy: -7 }); fx.push({ k: 'trineo', x }); }
+    if (W.cielo) { const x = tope(e.x, 30, ANCHO - 30); const m = (W.cielo - 1) / 2; for (let k = -m; k <= m; k++) s.tiros.push({ ...base, x: x + k * 34, y: ALTO + 60 + (k + m) * 26, vx: 0, vy: -7 }); if (e.arma === 'trineo') fx.push({ k: 'trineo', x }); }
+    else if (W.deja) s.tiros.push({ ...base, x: f.x + f.dir * 8, y: f.y + 6, vx: 0, vy: 0, mecha: W.mecha });
+    else if (W.corre) s.tiros.push({ ...base, x: f.x, y: f.y + 1, vx: 0, vy: 3, dir: f.dir, mecha: W.mecha });
     else if (W.cerca) { fx.push({ k: 'baston', x: f.x + f.dir * 24, y: f.y + 16 }); for (const o of [...s.figs]) { const a = (o.x - f.x) * f.dir, b = o.y - f.y; if (o !== f && a > -8 && a < 48 && b > -34 && b < 40) { o.vx = f.dir * W.empuje; o.vy = 7.5; o.quieta = false; herir(s, o, golpe, fx); } } }
-    else { if (v < 1) { vx = f.dir * 4; vy = 4; } if (W.recto) { const q = 24 / Math.max(.01, Math.sqrt(vx * vx + vy * vy)); vx *= q; vy *= q; } s.tiros.push({ ...base, x: f.x, y: f.y + 18, vx, vy, mecha: W.mecha || 0 }); fx.push({ k: 'tiro', x: f.x, y: f.y + 18 }); }
+    else { if (v < 1) { vx = f.dir * 4; vy = 4; } if (W.recto) { const q = 24 / Math.max(.01, Math.sqrt(vx * vx + vy * vy)); vx *= q; vy *= q; } const m = ((W.balas || 1) - 1) / 2; for (let k = -m; k <= m; k++) s.tiros.push({ ...base, x: f.x, y: f.y + 18, vx: vx - k * .05 * vy, vy: vy + k * .05 * vx, mecha: W.mecha || 0 }); fx.push({ k: 'tiro', x: f.x, y: f.y + 18 }); }
     for (const p of s.tiros) { p.px = p.x; p.py = p.y; }
   }
 };
@@ -98,7 +113,7 @@ const muere = (s, f, agua, fx) => {
 const estalla = (s, p, fx) => {
   s.hoyos.push([Math.round(p.x), Math.round(p.y), Math.round(p.area * .82)]); fx.push({ k: 'pum', x: p.x, y: p.y, area: p.area, arma: p.arma });
   for (const f of [...s.figs]) { f.quieta = false; const a = f.x - p.x, b = f.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + RADIO; if (d >= R) continue; const k = 1 - d / R, q = p.empuje * (.35 + .65 * k), m = Math.max(d, 4); f.vx += a / m * q; f.vy += b / m * q * .8 + q * .45; f.salto = false; herir(s, f, p.golpe * Math.min(1, k * 1.35 + .12), fx); }
-  if (ARMAS[p.arma].hijos && !p.hijo) for (let k = 0; k < ARMAS[p.arma].hijos; k++) { const h = { ...p, hijo: true, nace: s.t, y: p.y + 6, vx: (k - 2) * 2.1 + (azar(s) - .5) * 1.4, vy: 7 + azar(s) * 3.5, mecha: 0 }; h.px = h.x; h.py = h.y; s.tiros.push(h); }
+  if (ARMAS[p.arma].hijos && !p.hijo) for (let k = 0; k < ARMAS[p.arma].hijos; k++) { const h = { ...p, hijo: true, nace: s.t, y: p.y + 6, vx: (k - 2) * 2.1 + (azar(s) - .5) * 1.4, vy: 7 + azar(s) * 3.5, mecha: 0, fuego: !!ARMAS[p.arma].quema }; if (h.fuego) { h.vx = (k - 1) * 2.4 + (azar(s) - .5); h.vy = 3 + azar(s) * 2; } h.px = h.x; h.py = h.y; s.tiros.push(h); }
 };
 const terminarTurno = s => { if (s.act) s.act.anda = 0; s.fase = 'pausa'; s.hasta = s.t + TPS; };
 const siguiente = (s, fx) => {
@@ -133,14 +148,26 @@ const mover = (s, f, fx) => {
 };
 const D8 = [[1, 0], [.7071, .7071], [0, 1], [-.7071, .7071], [-1, 0], [-.7071, -.7071], [0, -1], [.7071, -.7071]];
 const volar = (s, p, fx) => { // devuelve true mientras siga en el aire
-  const W = ARMAS[p.arma]; if (!W.recto) { p.vy -= G; if (!W.mecha && !W.cielo && !p.hijo) p.vx += s.viento * .085; } const v = Math.sqrt(p.vx * p.vx + p.vy * p.vy), n = Math.max(1, Math.ceil(v / 4));
+  const W = ARMAS[p.arma];
+  if (W.corre) { // el reno: camina, brinca las paredes y si no puede, da la vuelta
+    p.vy -= G; if (p.vy <= 0 && solido(s, p.x, p.y - 1.5)) {
+      p.vy = 0; const x = p.x + p.dir * 3.4; let y = p.y + 10; if (!solido(s, x, y) && !solido(s, x, y + 12)) { while (y > p.y - 10 && !solido(s, x, y - 1)) y--; p.x = x; p.y = y; p.salto = false; } else if (p.salto) { p.dir = -p.dir; p.salto = false; } else { p.vy = 8.5; p.salto = true; }
+    } else { const x = p.x + p.dir * 2.6; if (!solido(s, x, p.y + 4) && !solido(s, x, p.y + 18)) p.x = x; const n = Math.max(1, Math.ceil(Math.abs(p.vy) / 2)); for (let k = 0; k < n; k++) { const y = p.y + p.vy / n; if (solido(s, p.x, p.vy > 0 ? y + 22 : y)) { p.vy = 0; break; } p.y = y; } }
+    if (p.y < s.agua) { fx.push({ k: 'chapuzon', x: p.x, y: s.agua }); return false; }
+    if (s.t - p.nace >= p.mecha || s.figs.some(f => { const a = f.x - p.x, b = f.y - p.y; return f.eq !== s.jug[p.j].eq && a * a + b * b < 420; })) { p.y += 9; estalla(s, p, fx); return false; } return true;
+  }
+  if (p.fuego) { // llama: cae, se queda y quema a quien esté cerca
+    p.vy -= G; const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 3)); for (let k = 0; k < n; k++) { const x = p.x + p.vx / n, y = p.y + p.vy / n; if (solido(s, x, y)) { p.vx = 0; p.vy = 0; break; } p.x = x; p.y = y; } if (p.y < s.agua || s.t - p.nace > W.quema) return false;
+    if ((s.t - p.nace) % 14 === 7) for (const f of [...s.figs]) { const a = f.x - p.x, b = f.y + 8 - p.y; if (a * a + b * b < 560) { f.vx = a < 0 ? -1.8 : 1.8; f.vy = 3.4; f.quieta = false; f.salto = false; herir(s, f, 4 * p.golpe / 16, fx); } } return true;
+  }
+  if (!W.recto) { p.vy -= G; if (!W.mecha && !W.cielo && !p.hijo) p.vx += s.viento * .085; } const v = Math.sqrt(p.vx * p.vx + p.vy * p.vy), n = Math.max(1, Math.ceil(v / 4));
   for (let k = 0; k < n; k++) {
     const x = p.x + p.vx / n, y = p.y + p.vy / n;
     if (!p.mecha) { for (const f of s.figs) { if (f.id === p.f && s.t - p.nace < 8) continue; const a = f.x - x, b = f.y + 16 - y; if (a * a + b * b < 300) { p.x = x; p.y = y; estalla(s, p, fx); return false; } } }
     if (solido(s, x, y)) {
       if (!p.mecha) { p.x = x; p.y = y; estalla(s, p, fx); return false; }
       let nx = 0, ny = 0; for (const [a, b] of D8) if (!solido(s, x + a * 6, y + b * 6)) { nx += a; ny += b; } const m = Math.sqrt(nx * nx + ny * ny); if (m < .1) { nx = 0; ny = 1; } else { nx /= m; ny /= m; }
-      const d = p.vx * nx + p.vy * ny; if (d < 0) { p.vx = (p.vx - 2 * d * nx) * .62; p.vy = (p.vy - 2 * d * ny) * .5; } else { p.x += nx * 2; p.y += ny * 2; } if (p.vx * p.vx + p.vy * p.vy < 1) p.vx = p.vy = 0; break;
+      const d = p.vx * nx + p.vy * ny; if (d < 0) { p.vx = (p.vx - 2 * d * nx) * .62; p.vy = (p.vy - 2 * d * ny) * .5; if (W.roce) { const a = p.vx / .62, b = p.vy / .5, q = a * nx + b * ny; p.vx = (a - q * nx) * W.roce + q * nx * W.bote; p.vy = (b - q * ny) * W.roce + q * ny * W.bote; } } else { p.x += nx * 2; p.y += ny * 2; } if (p.vx * p.vx + p.vy * p.vy < 1) p.vx = p.vy = 0; break;
     }
     p.x = x; p.y = y;
   }
