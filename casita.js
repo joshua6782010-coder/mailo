@@ -494,7 +494,8 @@ function crear() {
   };
   const cuadro = t => {
     id = 0; if (!visible || document.hidden) return;
-    if (grande || t - ultMini > 38) { const dt = Math.min((t - antes) / 1000, .06); antes = t; ultMini = t; paso(calma && !grande ? 0 : dt); }
+    if (grande || (t - ultMini > 38 && !document.documentElement.classList.contains('cs-abierta'))) { // la chica descansa durante la batalla
+      const dt = Math.min((t - antes) / 1000, .06); antes = t; ultMini = t; paso(calma && !grande ? 0 : dt); }
     if (grande || !calma) id = requestAnimationFrame(cuadro);
   };
   const seguir = () => { if (!id && visible && !document.hidden) { antes = performance.now(); id = requestAnimationFrame(cuadro); } };

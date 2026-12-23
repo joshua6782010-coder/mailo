@@ -7,8 +7,9 @@
    - invitaciones y sala de 2 a 4 personas; el reparto es al azar: 1:1, 2:1 o 2:2
    - batalla: batalla-sim.js calcula lo mismo en cada computadora; por la red
      solo viajan las jugadas (nube.js → juego)
+   Combate por turnos de artillería: terreno que se rompe, viento, agua y armas
    ========================================================= */
-import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, MURO, PREPARA, LIMITE, LADRILLO, LANZAR_CADA, sortear } from './batalla-sim.js?v=1';
+import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista } from './batalla-sim.js?v=2';
 
 const VERSION_NUBE = './nube.js?v=4', LATIDO = 120000, VIGENTE = 270000, SORTEO = 5500, CLAVE = 'mailo-equipo', CLAVE_SALA = 'mailo-sala';
 const COLOR = ['#22D3EE', '#FF5C74'], EQUIPO = ['Equipo Hielo', 'Equipo Fuego'];
@@ -22,15 +23,19 @@ const TAU = Math.PI * 2;
 /* ================= DIBUJO (unidades del campo; y crece hacia arriba → negativo) ================= */
 const bola = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
 const caja = (c, x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
-const arma = (c, tipo, nivel = 0, retro = 0) => { // apunta a +x, centrada en la mano
-  c.save(); c.translate(-retro * 6, 0);
-  if (tipo === 'pistola') { caja(c, -8, -6, 26, 10, 3, '#C6FF3D'); caja(c, -5, -12, 15, 7, 3, '#22D3EE'); caja(c, 18, -4, 7, 5, 1, '#FF5C74'); caja(c, -6, 2, 7, 12, 2, '#1F9D6B'); }
-  else if (tipo === 'maquina') { caja(c, -14, -7, 32, 13, 4, '#FF8A1F'); caja(c, 18, -9, 12, 17, 3, '#D96A0B'); for (const x of [-7, 1, 9]) caja(c, x, -8, 3, 15, 1, '#FFC857'); bola(c, -4, 11, 7, '#FFC857'); }
-  else if (tipo === 'bazuca') { caja(c, -26, -10, 56, 15, 6, '#7B4DFF'); caja(c, 26, -14, 11, 23, 4, '#4A2AA8'); caja(c, -30, -12, 8, 19, 3, '#4A2AA8'); caja(c, 2, -11, 5, 17, 1, '#FFC857'); }
-  else { caja(c, -16, 6, 36, 7, 3, '#8A5A34'); c.save(); c.translate(-4, 6); c.rotate(-.9 + retro * 1.3); caja(c, -2, -3, 32, 6, 3, '#B07A4A'); bola(c, 31, -3, 8, '#8A5A34'); bola(c, 31, -7, 6, '#fff'); c.restore(); bola(c, -10, 15, 5, '#5A3A22'); bola(c, 14, 15, 5, '#5A3A22'); }
-  for (let i = 0; i < nivel; i++) bola(c, -8 + i * 9, -17, 3.4, '#FFC857');
-  c.restore();
+const regalo = (c, r, col, cinta) => { caja(c, -r, -r, r * 2, r * 2, r * .2, col); c.fillStyle = cinta; c.fillRect(-r * .2, -r, r * .4, r * 2); c.fillRect(-r, -r * .2, r * 2, r * .4); bola(c, -r * .35, -r * 1.15, r * .32, cinta); bola(c, r * .35, -r * 1.15, r * .32, cinta); };
+const caramelo = (c, g = 6) => { for (const [col, d] of [['#fff', []], ['#E5324B', [7, 7]]]) { c.strokeStyle = col; c.lineWidth = g; c.lineCap = 'butt'; c.setLineDash(d); c.beginPath(); c.moveTo(-14, 16); c.lineTo(8, -8); c.arc(14, -14, 8.5, 2.36, 5.6); c.stroke(); } c.setLineDash([]); };
+const estrella = (c, r, cols) => { for (let i = 0; i < 7; i++) { const a = i * TAU / 7; c.fillStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(Math.cos(a - .42) * r * .5, Math.sin(a - .42) * r * .5); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a + .42) * r * .5, Math.sin(a + .42) * r * .5); c.fill(); } bola(c, 0, 0, r * .56, '#FFC857'); };
+const FIESTA = ['#FF5C74', '#22D3EE', '#C6FF3D', '#7B4DFF'];
+const arma = (c, tipo) => { // apunta a +x, centrada en la mano
+  if (tipo === 'bazuca') { caja(c, -26, -10, 56, 15, 6, '#7B4DFF'); caja(c, 26, -14, 11, 23, 4, '#4A2AA8'); caja(c, -30, -12, 8, 19, 3, '#4A2AA8'); caja(c, 2, -11, 5, 17, 1, '#FFC857'); }
+  else if (tipo === 'esfera') { bola(c, 0, 2, 15, '#E5324B'); bola(c, -5, -3, 4.5, 'rgba(255,255,255,.7)'); caja(c, -5, -19, 10, 7, 2, '#FFC857'); }
+  else if (tipo === 'baston') caramelo(c); else if (tipo === 'carambano') { c.fillStyle = '#A9E6FF'; c.beginPath(); c.moveTo(-22, -9); c.lineTo(30, 0); c.lineTo(-22, 9); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-22, -9); c.lineTo(30, 0); c.lineTo(-22, -2); c.fill(); }
+  else if (tipo === 'pinata') estrella(c, 21, FIESTA);
+  else if (tipo === 'trineo') { caja(c, -24, -6, 44, 13, 6, '#C81F38'); caja(c, -26, -17, 9, 20, 4, '#C81F38'); c.strokeStyle = '#FFC857'; c.lineWidth = 3; c.beginPath(); c.moveTo(-28, 14); c.lineTo(22, 14); c.quadraticCurveTo(32, 12, 29, 2); c.stroke(); c.save(); c.translate(-4, -13); regalo(c, 8, '#1F9D6B', '#fff'); c.translate(15, 1); regalo(c, 6, '#7B4DFF', '#FFC857'); c.restore(); }
+  else regalo(c, 17, '#1F9D6B', '#FFC857');
 };
+const proyectil = (c, tipo, hijo) => { if (hijo) return bola(c, 0, 0, 5, '#FFC857'), bola(c, 1, -1, 2, '#FF5C74'); c.scale(.55, .55); if (tipo === 'bazuca') { bola(c, 0, 0, 13, '#fff'); bola(c, -4, 4, 5, '#C9D8FF'); } else if (tipo === 'trineo') regalo(c, 13, '#E5324B', '#fff'); else { if (tipo === 'mega') c.scale(1.5, 1.5); arma(c, tipo); } };
 const ojos = (c, x, y, sep = 9) => { bola(c, x, y, 2.7, '#12152F'); bola(c, x + sep, y, 2.7, '#12152F'); };
 const gorro = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x - r * .5, y - r * 1.5, x - r * .75, y - r * 1.9); c.quadraticCurveTo(x + r * .9, y - r * 1.5, x + r, y); c.fill(); caja(c, x - r - 2, y - 3, r * 2 + 4, 8, 4, '#fff'); bola(c, x - r * .75, y - r * 1.9, 5, '#fff'); };
 const figura = (c, tipo, col) => { // mira a +x, pies en 0
@@ -59,12 +64,13 @@ export const montar = boton => {
     </section>
     <section class="be-vista" data-v="sorteo" hidden><h2>Sorteando equipos…</h2><div class="be-sorteo"><div class="be-eq" style="--c:${COLOR[0]}"></div><b>VS</b><div class="be-eq" style="--c:${COLOR[1]}"></div></div></section>
     <section class="be-campo" data-v="campo" hidden>
-      <header class="be-marc"><div></div><output></output><div></div></header>
-      <div class="be-lienzo"><canvas aria-label="Campo de batalla"></canvas><p class="be-av" role="status"></p></div>
+      <header class="be-marc"><div></div><span><output></output><small class="be-viento"></small></span><div></div></header>
+      <div class="be-lienzo"><canvas tabindex="0" aria-label="Campo de batalla. A y D para caminar, W para saltar, flechas arriba y abajo para apuntar, espacio para cargar y disparar"></canvas><p class="be-av" role="status"></p></div>
       <footer class="be-panel">
         <div class="be-copos"><b>0</b><small>copos</small></div>
-        <div><h4 data-l="quedan"></h4><div class="be-fila" data-l="tipos"></div></div>
-        <div><h4 data-l="elegida"></h4><div class="be-fila" data-l="armas"></div></div>
+        <div data-l="prep"><h4 data-l="quedan"></h4><div class="be-fila" data-l="tipos"></div></div>
+        <div data-l="lucha"><div class="be-fila be-armas" data-l="armas"></div></div>
+        <div class="be-mover" data-l="mover"><button class="be-btn" type="button" data-m="-1" aria-label="Caminar a la izquierda">◀</button><button class="be-btn" type="button" data-m="salta">Saltar</button><button class="be-btn" type="button" data-m="1" aria-label="Caminar a la derecha">▶</button><button class="be-btn" type="button" data-a="todo">Ver todo</button><button class="be-btn" type="button" data-a="pasar">Pasar</button><button class="be-btn pri" type="button" data-a="mejorar"></button></div>
       </footer>
     </section>
     <section class="be-vista" data-v="fin" hidden><h2></h2><p></p><table class="be-tabla"><thead><tr><th>Jugador</th><th>Equipo</th><th>Derribadas</th></tr></thead><tbody></tbody></table><div class="be-pie"><button class="be-btn pri" type="button" data-a="revancha">Revancha con nuevo sorteo</button><button class="be-btn" type="button" data-a="sala">Volver a la sala</button></div></section>`;
@@ -149,102 +155,162 @@ export const montar = boton => {
   $('[data-a="sala"]').onclick = () => { terminar(); ver('sala'); pintarSala(); oirLinea(); };
 
   /* ================= BATALLA ================= */
-  const lienzo = $('.be-lienzo canvas'), cx = lienzo.getContext('2d'), av = $('.be-av'), marc = dlg.querySelectorAll('.be-marc div'), reloj = $('.be-marc output');
-  let W = 0, H = 0, E = 1, suelo = 0, cuadro = 0, efectos = [], temblor = 0, avT = 0;
-  const estrellas = Array.from({ length: 70 }, () => [Math.random(), Math.random() * .8, .6 + Math.random() * 1.5, Math.random()]);
-  const medir = () => { const c = lienzo.parentElement, r = Math.min(devicePixelRatio || 1, 2); W = c.clientWidth; H = c.clientHeight; if (!W) return; lienzo.width = W * r; lienzo.height = H * r; cx.setTransform(r, 0, 0, r, 0, 0); E = Math.min(W / ANCHO, H / 400); suelo = H - Math.min(54, H * .16); };
+  const lienzo = $('.be-lienzo canvas'), cx = lienzo.getContext('2d'), av = $('.be-av'), marc = dlg.querySelectorAll('.be-marc div'), reloj = $('.be-marc output'), vientoE = $('.be-viento');
+  let W = 0, H = 0, cuadro = 0, efectos = [], letras = [], temblor = 0, avT = 0, antes = 0, tierra = null;
+  const cam = { x: MURO, y: 330, z: .6 }, copos = Array.from({ length: 80 }, () => [Math.random(), Math.random(), .8 + Math.random() * 1.8]);
+  const estrellas = Array.from({ length: 80 }, () => [Math.random(), Math.random() * .7, .6 + Math.random() * 1.5, Math.random()]);
+  const medir = () => { const c = lienzo.parentElement, r = Math.min(devicePixelRatio || 1, 2); W = c.clientWidth; H = c.clientHeight; if (!W) return; lienzo.width = W * r; lienzo.height = H * r; cx.setTransform(r, 0, 0, r, 0, 0); };
   new ResizeObserver(medir).observe(lienzo.parentElement);
   const decir = (t, s = 3) => { av.textContent = t; av.hidden = !t; avT = performance.now() + s * 1000; };
-  const gira = () => partida.mio?.eq === 1; // tu equipo siempre se ve a la izquierda
-  const X = x => (W - ANCHO * E) / 2 + (gira() ? ANCHO - x : x) * E, aX = px => { const x = (px - (W - ANCHO * E) / 2) / E; return gira() ? ANCHO - x : x; };
+  const PX = x => (x - cam.x) * cam.z + W / 2, PY = y => H / 2 - (y - cam.y) * cam.z, MX = px => (px - W / 2) / cam.z + cam.x, MY = py => cam.y - (py - H / 2) / cam.z;
+  const yoEn = () => partida.motor.s.jug.find(j => j.u === partida.yo), miTurno = () => { const s = partida.motor.s; return !!s.act && !s.fin && s.jug[s.act.j].u === partida.yo; }, puedoTirar = () => miTurno() && partida.motor.s.fase === 'turno' && !!activa(partida.motor.s);
+  const nombre = i => corto(partida.nombres[partida.motor.s.jug[i].u]);
 
-  const botonesTipo = Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'be-op'); b.type = 'button'; b.dataset.k = k; b.append(el('span', '', t.nombre), el('small', '', t.nota)); L('tipos').append(b); b.onclick = () => { if (partida.tipo === k) return crear(k); partida.tipo = k; partida.sel = 0; panel(true); decir('Toca tu lado del campo para colocarla'); }; return b; });
-  const botonesArma = [...Object.entries(ARMAS).filter(([k]) => k !== 'pistola'), ['mejora', { nombre: 'Mejorar' }]].map(([k, a]) => { const b = el('button', 'be-op'); b.type = 'button'; b.append(icono(c => k === 'mejora' ? (c.fillStyle = '#FFC857', c.beginPath(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(i => { const r = i % 2 ? 11 : 26, g = i * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(g) * r, Math.sin(g) * r); }), c.fill()) : arma(c, k), k === 'mejora' ? 1.5 : 1.7, 62, 52), el('span', '', a.nombre), el('small')); L('armas').append(b); b.onclick = () => { const f = elegida(); if (!f) return; mandar(k === 'mejora' ? { k: 'mejora', id: f.id } : { k: 'arma', id: f.id, arma: k }); }; return { b, k }; });
-  const yoEn = () => partida.motor.s.jug.find(j => j.u === partida.yo), elegida = () => partida.motor.s.figs.find(f => f.id === partida.sel && partida.motor.s.jug[f.j].u === partida.yo);
+  /* ---------- controles ---------- */
+  const botonesTipo = Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'be-op'); b.type = 'button'; b.dataset.k = k; b.append(el('span', '', t.nombre), el('small', '', t.nota)); L('tipos').append(b); b.onclick = () => { if (partida.tipo === k) return crear(k); partida.tipo = k; panel(true); decir('Toca tu lado del campo para colocarla'); }; return b; });
+  const botonesArma = Object.entries(ARMAS).map(([k, a]) => { const b = el('button', 'be-op'); b.type = 'button'; b.title = `${a.nombre}: ${a.nota.toLowerCase()}`; b.append(icono(c => arma(c, k), 1.7, 62, 54), el('span', '', a.nombre), el('small')); L('armas').append(b); b.onclick = () => { const j = yoEn(); if (!j) return; if (!j.armas[k]) { mandar({ k: 'arma', arma: k }); decir(`${a.nombre}: ${a.nota.toLowerCase()}`); } partida.arma = k; panel(true); if (a.cielo) partida.todo = true; if (j.armas[k]) decir(a.cielo ? 'Toca el punto donde caerán los regalos' : a.cerca ? 'Acércate a un rival y toca hacia él' : a.recto ? 'Toca hacia donde quieras disparar' : `${a.nota}. Mantén presionado para cargar y suelta`); }; return { b, k }; });
+  const mejorar = $('[data-a="mejorar"]'); mejorar.onclick = () => mandar({ k: 'mejora', arma: partida.arma });
+  $('[data-a="todo"]').onclick = () => { partida.todo = !partida.todo; panel(true); }; $('[data-a="pasar"]').onclick = () => { if (puedoTirar()) mandar({ k: 'pasa' }); };
   let huella = '';
   const panel = forzar => {
-    const s = partida.motor.s, j = yoEn(); $('.be-panel').hidden = !j; if (!j) return; const f = elegida(), h = [j.copos, j.quedan, partida.tipo, partida.sel, f?.arma, f?.nivel, s.t >= j.crea].join(); if (!forzar && h === huella) return; huella = h;
-    $('.be-copos b').textContent = j.copos; $('.be-copos small').textContent = j.copos === 1 ? 'copo' : 'copos'; L('quedan').textContent = j.quedan ? `Crear figura: te quedan ${j.quedan} de 7` : 'Ya usaste tus 7 figuras';
-    botonesTipo.forEach(b => { b.disabled = !j.quedan; b.setAttribute('aria-pressed', partida.tipo === b.dataset.k); });
-    L('elegida').textContent = f ? `${TIPOS[f.tipo].nombre} con ${ARMAS[f.arma].nombre.toLowerCase()}, nivel ${f.nivel + 1}` : 'Toca una de tus figuras para armarla';
-    botonesArma.forEach(({ b, k }) => { const c = k === 'mejora' ? (f && f.nivel < 2 ? MEJORA[f.nivel + 1] : null) : ARMAS[k].costo, puesta = f && f.arma === k; b.disabled = !f || c === null && !!f || puesta || j.copos < c; b.lastChild.textContent = puesta ? 'Puesta' : c === null ? f ? 'Al máximo' : 'De nivel' : `${c} copos`; });
+    const s = partida.motor.s, j = yoEn(), prep = s.fase === 'prepara'; $('.be-panel').hidden = !j; if (!j) return; const n = j.armas[partida.arma], tiro = puedoTirar(), h = [prep, j.copos, j.quedan, partida.tipo, partida.arma, tiro, miTurno(), partida.todo, j.turnos, Object.values(j.armas)].join(); if (!forzar && h === huella) return; huella = h;
+    $('.be-copos b').textContent = j.copos; $('.be-copos small').textContent = j.copos === 1 ? 'copo' : 'copos'; L('prep').hidden = !prep; L('lucha').hidden = L('mover').hidden = prep;
+    L('quedan').textContent = j.quedan ? `Coloca tus figuras: te quedan ${j.quedan} de 7` : 'Listo, ya colocaste tus 7 figuras'; botonesTipo.forEach(b => { b.disabled = !j.quedan; b.setAttribute('aria-pressed', partida.tipo === b.dataset.k); });
+    botonesArma.forEach(({ b, k }) => { const A = ARMAS[k], v = j.armas[k], espera = (j.usos[k] || 0) - j.turnos + (miTurno() ? 0 : 0); b.setAttribute('aria-pressed', partida.arma === k); b.classList.toggle('falta', !v); b.disabled = !v && j.copos < A.costo; b.lastChild.textContent = !v ? `Crear: ${A.costo} copos` : espera > 0 ? espera === 1 ? 'En 1 turno' : `En ${espera} turnos` : `Nivel ${v}`; });
+    mejorar.disabled = !n || n > 2 || j.copos < MEJORA[n]; mejorar.textContent = !n ? 'Primero crea esta arma' : n > 2 ? 'Nivel máximo' : `Mejorar a nivel ${n + 1}: ${MEJORA[n]} copos`;
+    L('mover').querySelectorAll('[data-m]').forEach(b => { b.disabled = !miTurno(); }); $('[data-a="pasar"]').disabled = !tiro; $('[data-a="todo"]').textContent = partida.todo ? 'Acercar' : 'Ver todo';
   };
-  const mandar = e => { const p = partida; if (!p.mio || p.motor.s.fin) return; const j = { ...e, de: p.yo, n: p.n = Math.max(p.n + 1, Math.floor(J.ahora() - p.t0) + 1e6), t: Math.max(1, p.motor.s.t + 3) }; p.motor.agregar(j); J.jugar(idSala, p.ronda, j).catch(() => decir('Tu última jugada no salió. Revisa tu conexión.')); };
-  const crear = (tipo, x) => { const s = partida.motor.s, j = yoEn(); if (!j?.quedan || s.t < j.crea || partida.espera > s.t) return; if (x === undefined) { const m = 7 - j.quedan; x = 130 + (m * 137) % 370; if (j.eq) x = ANCHO - x; } partida.espera = s.t + 14; mandar({ k: 'crear', tipo, x: Math.round(x) }); if (j.quedan === 1) partida.tipo = null; };
+  const ahoraT = () => Math.floor((J.ahora() - partida.t0) / 1000 * TPS);
+  const mandar = e => { const p = partida; if (!p?.mio || p.motor.s.fin) return; const j = { ...e, de: p.yo, n: p.n = Math.max(p.n + 1, Math.floor(J.ahora() - p.t0) + 1e6), t: Math.max(1, p.motor.s.t + 1, miTurno() || p.motor.s.fase === 'prepara' ? 1 : ahoraT() + 1) }; p.motor.agregar(j); J.jugar(idSala, p.ronda, j).catch(() => decir('Tu última jugada no salió. Revisa tu conexión.')); };
+  const crear = (tipo, x) => { const j = yoEn(); if (!j?.quedan || partida.motor.s.fase !== 'prepara') return; if (x === undefined) { x = 160 + ((7 - j.quedan) * 263) % 640; if (j.eq) x = ANCHO - x; } mandar({ k: 'crear', tipo, x: Math.round(x) }); };
+  const andar = d => { const p = partida; if (!p || p.anda === d) return; if (d && !miTurno()) return; p.anda = d; p.todo = false; mandar({ k: 'anda', x: d }); }, saltar = () => { if (miTurno()) mandar({ k: 'salta' }); };
+  L('mover').querySelectorAll('[data-m]').forEach(b => { const m = b.dataset.m; if (m === 'salta') { b.onclick = saltar; return; } b.onpointerdown = e => { b.setPointerCapture(e.pointerId); andar(+m); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => andar(0); });
+
+  /* puntería: apunta con el puntero, mantén presionado para cargar y suelta */
+  const apuntar = (px, py) => { const f = activa(partida.motor.s); if (!f) return; const a = MX(px) - f.x, b = MY(py) - f.y - 18, d = Math.hypot(a, b) || 1; partida.mira = [a / d, b / d]; };
+  const cargaDe = () => partida.carga ? Math.min(1, (performance.now() - partida.carga) / 1500) : 0;
+  const empezarCarga = () => { const p = partida; if (!puedoTirar()) return; const j = yoEn(); if (!lista(j, p.arma)) return decir(j.armas[p.arma] ? 'Esa arma todavía se está recargando. Elige otra.' : 'Primero crea esa arma con tus copos.'); andar(0); p.carga = performance.now(); const A = ARMAS[p.arma]; if (A.cerca || A.recto || A.cielo) soltarTiro(); };
+  const soltarTiro = () => { const p = partida, q = cargaDe(); if (!p?.carga) return; p.carga = 0; if (!puedoTirar()) return; const A = ARMAS[p.arma], directo = A.cerca || A.recto || A.cielo; if (!directo && q < .07) return decir('Mantén presionado para cargar fuerza y suelta para disparar'); const v = directo ? 10 : Math.max(3, q * FUERZA); mandar(A.cielo ? { k: 'fuego', arma: p.arma, x: Math.round(p.blanco ?? MURO), y: 0 } : { k: 'fuego', arma: p.arma, x: Math.round(p.mira[0] * v * 100), y: Math.round(p.mira[1] * v * 100) }); p.todo = false; };
+  let arrastre = null;
+  lienzo.addEventListener('contextmenu', e => { e.preventDefault(); if (partida) partida.carga = 0; });
   lienzo.addEventListener('pointerdown', e => {
-    const p = partida; if (!p?.mio || p.motor.s.fin || p.motor.s.t < 1) return; const r = lienzo.getBoundingClientRect(), x = aX(e.clientX - r.left), y = (suelo - (e.clientY - r.top)) / E, s = p.motor.s, mio = p.mio.eq ? x > MURO : x < MURO;
-    if (mio) {
-      const m = Math.max(34, 22 / E); let f = null, d = m; for (const o of s.figs) if (s.jug[o.j].u === p.yo && y < TIPOS[o.tipo].alto + 30 && Math.abs(o.x - x) < d) { d = Math.abs(o.x - x); f = o; }
-      if (f && !(p.tipo && d > 24)) { p.sel = p.sel === f.id ? 0 : f.id; p.tipo = null; return panel(true); }
-      if (p.tipo) return crear(p.tipo, x); p.sel = 0; return panel(true);
-    }
-    if (s.t < PREPARA) return decir('El muro abre fuego en unos segundos. Prepara tus figuras.');
-    const j = yoEn(); if (s.t < j.lanza || p.lanza > s.t) return; p.lanza = s.t + LANZAR_CADA; mandar({ k: 'lanzar', x: Math.round(x), y: Math.round(Math.max(0, Math.min(300, y))) });
+    const p = partida; if (!p || e.button) return; lienzo.setPointerCapture?.(e.pointerId); const r = lienzo.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, x = MX(px), y = MY(py), s = p.motor.s;
+    if (s.fase === 'prepara') { if (!p.mio || !p.tipo) return; if (p.mio.eq ? x < MURO : x > MURO) return decir('Ese es el lado rival. Coloca tus figuras del tuyo.'); return crear(p.tipo, x); }
+    if (!puedoTirar()) { arrastre = [px, py, cam.x, cam.y]; return; }
+    const m = Math.max(26, 24 / cam.z), o = s.figs.find(f => s.jug[f.j].u === p.yo && f.id !== s.act.f && Math.hypot(f.x - x, f.y + 18 - y) < m); if (o && !s.act.movio) { mandar({ k: 'elige', id: o.id }); return decir('Cambiaste de figura'); }
+    p.blanco = x; apuntar(px, py); empezarCarga();
   });
+  lienzo.addEventListener('pointermove', e => { const p = partida; if (!p) return; const r = lienzo.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (arrastre) { p.libre = performance.now() + 2500; cam.x = arrastre[2] - (px - arrastre[0]) / cam.z; cam.y = arrastre[3] + (py - arrastre[1]) / cam.z; return; } if (puedoTirar()) { p.blanco = MX(px); apuntar(px, py); } });
+  for (const t of ['pointerup', 'pointercancel']) lienzo.addEventListener(t, () => { arrastre = null; if (partida?.carga) soltarTiro(); });
+  dlg.addEventListener('keydown', e => {
+    if (vista !== 'campo' || !partida || partida.motor.s.fase === 'prepara' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), p = partida, enBoton = e.target.closest?.('button');
+    if (k === 'a' || k === 'arrowleft') andar(-1); else if (k === 'd' || k === 'arrowright') andar(1); else if (k === 'w' || k === 'enter' && !enBoton) { if (!e.repeat) saltar(); }
+    else if (k === 'arrowup' || k === 'arrowdown') { const g = (k === 'arrowup' ? .05 : -.05) * (p.mira[0] < 0 ? -1 : 1), [a, b] = p.mira; p.mira = [a * Math.cos(g) - b * Math.sin(g), a * Math.sin(g) + b * Math.cos(g)]; }
+    else if (k === ' ' && !enBoton) { if (!e.repeat) { const f = activa(p.motor.s); p.blanco ??= f?.x; empezarCarga(); } } else if (+k >= 1 && +k <= 7) botonesArma[k - 1].b.click(); else return; e.preventDefault();
+  });
+  dlg.addEventListener('keyup', e => { if (!partida) return; const k = e.key.toLowerCase(); if ((['a', 'arrowleft'].includes(k) && partida.anda < 0) || (['d', 'arrowright'].includes(k) && partida.anda > 0)) andar(0); else if (k === ' ' && partida.carga) soltarTiro(); });
+  addEventListener('blur', () => { if (partida?.anda) andar(0); });
 
   const empezar = s => {
-    terminar(); abrir(); invitacion = null; pintarInvitacion(); const y = J.yo().uid, uids = Object.keys(s.equipos).sort();
-    partida = { ronda: s.ronda, semilla: s.semilla, yo: y, nombres: { ...s.nombres }, equipos: s.equipos, t0: s.inicio + SORTEO, motor: new Motor(s.semilla, s.equipos), mio: y in s.equipos ? { eq: s.equipos[y] } : null, tipo: 'muneco', sel: 0, n: 0, espera: 0, lanza: 0, uids, color: Object.fromEntries(uids.map((u, i) => [u, GORROS[s.equipos[u] * 2 + uids.slice(0, i).filter(o => s.equipos[o] === s.equipos[u]).length % 2]])) };
+    terminar(); abrir(); invitacion = null; pintarInvitacion(); const y = J.yo().uid, uids = Object.keys(s.equipos).sort(), eq = s.equipos[y];
+    partida = { ronda: s.ronda, semilla: s.semilla, yo: y, nombres: { ...s.nombres }, equipos: s.equipos, t0: s.inicio + SORTEO, motor: new Motor(s.semilla, s.equipos), mio: y in s.equipos ? { eq } : null, tipo: 'muneco', arma: 'bazuca', mira: [eq ? -.7 : .7, .7], anda: 0, carga: 0, todo: false, libre: 0, n: 0, uids, color: Object.fromEntries(uids.map((u, i) => [u, GORROS[s.equipos[u] * 2 + uids.slice(0, i).filter(o => s.equipos[o] === s.equipos[u]).length % 2]])) };
     botonesTipo.forEach(b => { b.querySelector('canvas')?.remove(); b.prepend(icono(c => figura(c, b.dataset.k, partida.color[y] || COLOR[0]), 1.02, 60, 100)); });
-    bajas.push(partida.baja = J.oirJugadas(idSala, s.ronda, e => partida?.ronda === s.ronda && partida.motor.agregar(e)));
-    bajaLinea?.(); bajaLinea = null; efectos = []; huella = ''; const [a, b] = V('sorteo').querySelectorAll('.be-eq'), lados = partida.mio?.eq === 1 ? [1, 0] : [0, 1];
-    [a, b].forEach((c, i) => { const q = lados[i], us = uids.filter(u => s.equipos[u] === q); c.style.setProperty('--c', COLOR[q]); c.replaceChildren(el('strong', '', EQUIPO[q]), ...us.map(u => { const n = el('span', '', corto(partida.nombres[u]) + (u === y ? ' (tú)' : '')); n.dataset.n = n.textContent; return n; })); if (us.length < uids.length - us.length) c.append(el('small', '', 'Va con refuerzo: figuras más resistentes y más copos')); marc[i].style.setProperty('--c', COLOR[q]); marc[i].dataset.q = q; });
+    bajas.push(partida.baja = J.oirJugadas(idSala, s.ronda, e => partida?.ronda === s.ronda && partida.semilla === s.semilla && partida.motor.agregar(e)));
+    bajaLinea?.(); bajaLinea = null; efectos = []; letras = []; huella = ''; tierra = null; const [a, b] = V('sorteo').querySelectorAll('.be-eq');
+    [a, b].forEach((c, q) => { const us = uids.filter(u => s.equipos[u] === q); c.style.setProperty('--c', COLOR[q]); c.replaceChildren(el('strong', '', EQUIPO[q]), ...us.map(u => { const n = el('span', '', corto(partida.nombres[u]) + (u === y ? ' (tú)' : '')); n.dataset.n = n.textContent; return n; })); if (us.length < uids.length - us.length) c.append(el('small', '', 'Juega un turno por cada turno de la pareja y empieza con un copo extra')); marc[q].style.setProperty('--c', COLOR[q]); marc[q].dataset.h = ''; });
     ver(J.ahora() < partida.t0 ? 'sorteo' : 'campo'); medir(); panel(true); decir(''); cancelAnimationFrame(cuadro); cuadro = requestAnimationFrame(bucle);
   };
   const terminar = () => { if (!partida) return; partida.baja?.(); bajas = bajas.filter(f => f !== partida.baja); partida = null; cancelAnimationFrame(cuadro); };
   const pintarFin = () => {
-    const p = partida; if (!p) return; const s = p.motor.s, g = s.fin.gana, sec = V('fin'); sec.querySelector('h2').textContent = g < 0 ? '¡Empate!' : p.mio ? g === p.mio.eq ? '¡Ganó tu equipo!' : `Ganó el ${EQUIPO[g]}` : `Ganó el ${EQUIPO[g]}`;
-    const mejor = [...s.jug].sort((a, b) => b.bajas - a.bajas)[0]; sec.querySelector('p').textContent = (s.fin.tiempo ? 'Se acabó el tiempo y se contaron las figuras en pie. ' : '') + (mejor.bajas ? `Quien más derribó: ${corto(p.nombres[mejor.u])}, con ${mejor.bajas}.` : '');
+    const p = partida; if (!p) return; const s = p.motor.s, g = s.fin.gana, sec = V('fin'); sec.querySelector('h2').textContent = g < 0 ? '¡Empate!' : p.mio && g === p.mio.eq ? '¡Ganó tu equipo!' : `Ganó el ${EQUIPO[g]}`;
+    const mejor = [...s.jug].sort((a, b) => b.bajas - a.bajas)[0]; sec.querySelector('p').textContent = (s.fin.tiempo ? 'Se acabó el tiempo y se contó la vida que quedaba. ' : '') + (mejor.bajas ? `Quien más derribó: ${corto(p.nombres[mejor.u])}, con ${mejor.bajas}.` : '');
     sec.querySelector('tbody').replaceChildren(...[...s.jug].sort((a, b) => b.bajas - a.bajas).map(j => { const tr = el('tr'), e = el('td', '', EQUIPO[j.eq]); e.style.color = COLOR[j.eq]; tr.append(el('td', '', p.nombres[j.u] || 'Equipo'), e, el('td', '', j.bajas)); return tr; }));
     const n = sala?.dentro?.length || 1, r = $('[data-a="revancha"]'); r.disabled = n < 2; r.textContent = n < 2 ? 'Ya no hay con quién jugar' : 'Revancha con nuevo sorteo';
   };
 
-  /* ---------- cuadro ---------- */
-  const chispas = (x, y, n, cols, v = 1) => { if (calma.matches) n = Math.ceil(n / 4); for (let i = 0; i < n && efectos.length < 420; i++) { const a = Math.random() * TAU, q = (40 + Math.random() * 170) * v; efectos.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q + 90 * v, r: 2 + Math.random() * 4, t: 0, d: .4 + Math.random() * .6, c: cols[i % cols.length] }); } };
-  const mostrar = fx => { for (const f of fx) {
-    if (f.k === 'pum') { chispas(f.x, f.y, f.area ? 24 : 4, ['#fff', '#BFD3FF'], f.area ? 1.4 : .7); if (f.area > 70 && !calma.matches) temblor = Math.max(temblor, 5); }
-    else if (f.k === 'cae') chispas(f.x, 40, 36, ['#fff', '#DDE7FF', COLOR[f.eq]], 1.5);
-    else if (f.k === 'bloque') { chispas(f.x, f.y, 22, ['#8FD6F5', '#D6F3FF'], 1.1); temblor = calma.matches ? 0 : Math.max(temblor, 4); }
-    else if (f.k === 'nace') chispas(f.x, 12, 16, ['#fff'], .8); else if (f.k === 'arma') chispas(f.x, 60, 16, ['#FFC857', '#C6FF3D'], .8);
-    else if (f.k === 'baja' && partida.motor.s.jug[f.j].u === partida.yo) decir('¡Derribaste una figura! Ganaste copos para mejorar armas.', 2.4);
-    else if (f.k === 'inicia') decir('¡Fuego! Toca el lado rival para lanzar bolas de nieve.', 4);
+  /* ---------- efectos ---------- */
+  const FRASES = { dano: ['¡Ay, mi bufanda!', '¡Eso dolió!', '¡Con el gorro no!', '¡Me derrito!'], falla: ['¡Ni cerca!', '¡Uy, casi!', '¿Y esa puntería?'], turno: ['¡Ahora sí!', '¡Va una bola!', 'Miren y aprendan', '¡A la carga!'], baja: ['¡Feliz Navidad!', '¡Jo, jo, jo!', '¡Uno menos!'] };
+  const frase = (k, id, x, y) => { const l = FRASES[k]; letras = letras.filter(e => !e.globo); letras.push({ txt: l[Math.floor(Math.random() * l.length)], globo: true, id, x, y, t: 0, d: 1.9 }); };
+  const chispas = (x, y, n, cols, v = 1) => { if (calma.matches) n = Math.ceil(n / 4); for (let i = 0; i < n && efectos.length < 500; i++) { const a = Math.random() * TAU, q = (40 + Math.random() * 200) * v; efectos.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q + 90 * v, r: 1.5 + Math.random() * 3.5, t: 0, d: .4 + Math.random() * .7, c: cols[i % cols.length] }); } };
+  const mostrar = fx => { const p = partida; for (const f of fx) {
+    if (f.k === 'pum') { chispas(f.x, f.y, Math.min(70, f.area), f.arma === 'pinata' ? ['#FF5C74', '#FFC857', '#C6FF3D', '#22D3EE'] : ['#fff', '#DDE7FF', '#8FA8E8'], .6 + f.area / 70); efectos.push({ onda: f.area, x: f.x, y: f.y, t: 0, d: .35 }); if (!calma.matches) temblor = Math.max(temblor, f.area / 7); p.dolio = false; p.visto = 25; }
+    else if (f.k === 'dano') { p.dolio = true; letras.push({ txt: '-' + f.n, x: f.x, y: f.y + 50, t: 0, d: 1.3 }); if (Math.random() < .5) frase('dano', f.id, f.x, f.y); }
+    else if (f.k === 'cae') chispas(f.x, f.y + 16, 40, ['#fff', '#DDE7FF', COLOR[f.eq]], 1.1); else if (f.k === 'agua' || f.k === 'chapuzon') { chispas(f.x, p.motor.s.agua, 26, ['#7FD8FF', '#D6F3FF'], 1); if (f.k === 'agua') letras.push({ txt: '¡Al agua!', x: f.x, y: p.motor.s.agua + 40, t: 0, d: 1.6 }); }
+    else if (f.k === 'nace') chispas(f.x, f.y + 8, 14, ['#fff'], .6); else if (f.k === 'tiro') chispas(f.x, f.y, 8, ['#fff'], .4);
+    else if (f.k === 'trineo') p.trineo = { x: f.x, t: 0 }; else if (f.k === 'baston') chispas(f.x, f.y, 14, ['#FF5C74', '#fff'], .7);
+    else if (f.k === 'arma' && p.motor.s.jug[f.j].u === p.yo) decir(`¡Listo! ${ARMAS[f.arma].nombre}, nivel ${p.motor.s.jug[f.j].armas[f.arma]}`);
+    else if (f.k === 'baja' && p.motor.s.jug[f.j].u === p.yo) decir('¡Derribaste a un rival! Ganaste copos para crear o mejorar armas.', 3.4);
+    else if (f.k === 'sube') decir('¡Muerte súbita! El agua empieza a subir.', 3);
+    else if (f.k === 'turno') { const s = p.motor.s, yo = s.jug[f.j].u === p.yo, a = activa(s); p.anda = p.carga = p.libre = 0; p.todo = false; p.dolio = true; decir(yo ? '¡Tu turno! Muévete, apunta y mantén presionado para cargar' : `Turno de ${nombre(f.j)}`, yo ? 5 : 2.6); if (yo) { if (!lista(s.jug[f.j], p.arma)) p.arma = 'bazuca'; if (a) p.mira = [a.dir * .75, .66]; } if (a && Math.random() < .45) frase('turno', a.id, a.x, a.y); }
   } };
-  const pintar = (s, resto, dt, ahora) => {
-    cx.save(); cx.clearRect(0, 0, W, H); const g = cx.createLinearGradient(0, 0, 0, suelo); g.addColorStop(0, '#0B0F2E'); g.addColorStop(1, '#2A3A86'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-    cx.fillStyle = '#fff'; for (const [a, b, r, f] of estrellas) { cx.globalAlpha = .35 + .3 * Math.sin(ahora / 900 + f * 9); cx.fillRect(a * W, b * suelo, r, r); } cx.globalAlpha = 1;
-    if (temblor > .2) { cx.translate((Math.random() - .5) * temblor, (Math.random() - .5) * temblor); temblor *= .86; }
-    cx.fillStyle = '#1C2766'; for (const [a, h] of [[.08, 110], [.2, 160], [.33, 90], [.7, 130], [.84, 175], [.95, 100]]) { const x = a * W, k = h * Math.max(.45, E); cx.beginPath(); cx.moveTo(x - k * .42, suelo); cx.lineTo(x, suelo - k); cx.lineTo(x + k * .42, suelo); cx.fill(); }
-    cx.fillStyle = '#DCE6FF'; cx.fillRect(-9, suelo, W + 18, H); const izq = gira() ? 1 : 0; for (const q of [0, 1]) { cx.globalAlpha = .28; cx.fillStyle = COLOR[q ? 1 - izq : izq]; cx.fillRect(q ? W / 2 : -9, suelo, W / 2 + 9, 6); } cx.globalAlpha = 1;
-    const u = (x, y, f, volteo) => { cx.save(); cx.translate(X(x), suelo - y * E); cx.scale(volteo ? -E : E, E); f(cx); cx.restore(); };
-    // muro de hielo
-    s.muro.forEach((col, c) => col.forEach((hp, i) => u(MURO + (c - .5) * LADRILLO, i * LADRILLO, k => { const q = hp / s.muroMax; k.fillStyle = `hsl(200 ${45 + q * 30}% ${58 + q * 18}%)`; k.beginPath(); k.roundRect(-18, -LADRILLO + 1, 36, LADRILLO - 2, 5); k.fill(); k.fillStyle = 'rgba(255,255,255,.5)'; k.fillRect(-13, -LADRILLO + 6, 16, 4); if (q < .7) { k.strokeStyle = '#3B6C93'; k.lineWidth = 2; k.beginPath(); k.moveTo(-12, -30); k.lineTo(-2, -20); k.lineTo(-7, -9); if (q < .4) { k.moveTo(-2, -20); k.lineTo(12, -13); k.moveTo(-2, -20); k.lineTo(9, -31); } k.stroke(); } })));
-    const mira = eq => (eq === 1) !== gira(); // hacia dónde ve cada equipo en pantalla
-    for (const f of s.figs) {
-      const T = TIPOS[f.tipo], j = s.jug[f.j], ret = Math.max(0, 1 - (s.t + resto - f.tiro) / 4), sal = Math.max(0, 1 - (s.t + resto - f.nace) / 9), dolor = s.t - f.golpe < 3;
-      if (f.id === partida.sel && j.u === partida.yo) u(f.x, 0, k => { k.strokeStyle = '#C6FF3D'; k.lineWidth = 4; k.beginPath(); k.ellipse(0, 2, T.radio + 14, 10, 0, 0, TAU); k.stroke(); });
-      u(f.x, sal * 120 + (calma.matches ? 0 : Math.abs(Math.sin(ahora / 420 + f.id)) * 2), k => { figura(k, f.tipo, partida.color[j.u]); k.translate(20, -T.alto * .4); arma(k, f.arma, f.nivel, ret); }, mira(f.eq));
-      if (dolor) { cx.globalAlpha = .4; u(f.x, 0, k => bola(k, 0, -T.alto * .45, T.radio + 6, '#FF5C74')); cx.globalAlpha = 1; }
-      u(f.x, T.alto + 26, k => { caja(k, -24, 0, 48, 7, 3, 'rgba(8,10,34,.75)'); caja(k, -23, 1, 46 * Math.max(0, f.hp / f.max), 5, 2, partida.color[j.u]); });
+
+  /* ---------- terreno pintado (los cráteres se recortan conforme aparecen) ---------- */
+  const pintarTierra = s => {
+    const T = terreno(s.semilla), K = innerWidth < 800 ? 1 : 1.5;
+    if (!tierra || tierra.n > s.hoyos.length || (tierra.n && String(tierra.fin) !== String(s.hoyos[tierra.n - 1]))) { // primera vez, o una jugada tardía cambió la historia
+      const v = el('canvas'); v.width = ANCHO * K; v.height = ALTO * K; const c = v.getContext('2d'); c.setTransform(K, 0, 0, -K, 0, ALTO * K); const linea = () => { c.beginPath(); c.moveTo(0, -40); for (let x = 0; x <= ANCHO; x += 4) c.lineTo(x, suelo(T, x)); c.lineTo(ANCHO, -40); c.closePath(); };
+      linea(); const g = c.createLinearGradient(0, 380, 0, 40); g.addColorStop(0, '#6C8BDB'); g.addColorStop(.5, '#4460B4'); g.addColorStop(1, '#263577'); c.fillStyle = g; c.fill();
+      c.save(); linea(); c.clip(); let q = s.semilla >>> 0; const z = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; for (let i = 0; i < 90; i++) { const x = z() * ANCHO, y = suelo(T, x) - 34 - z() * 200, r = 5 + z() * 11; c.fillStyle = i % 9 ? ['#5674C8', '#3A549F', '#7F9CE6'][i % 3] : ['#FF5C74', '#C6FF3D', '#FFC857'][i % 3]; c.beginPath(); c.arc(x, y, i % 9 ? r : 6, 0, TAU); c.fill(); }
+      c.lineJoin = 'round'; c.beginPath(); for (let x = -4; x <= ANCHO; x += 4) c.lineTo(x, suelo(T, Math.max(0, x))); c.strokeStyle = '#C9D8FF'; c.lineWidth = 46; c.stroke(); c.strokeStyle = '#F6F8FF'; c.lineWidth = 32; c.stroke(); c.restore();
+      const base = 60, alto = T.muro - base; c.fillStyle = '#A9E0F7'; c.fillRect(MURO - GRUESO, base, GRUESO * 2, alto); c.save(); c.beginPath(); c.rect(MURO - GRUESO, base, GRUESO * 2, alto); c.clip(); c.strokeStyle = '#5FA9CF'; c.lineWidth = 2.5; for (let y = T.muro, i = 0; y > base; y -= 24, i++) { c.beginPath(); c.moveTo(MURO - GRUESO, y); c.lineTo(MURO + GRUESO, y); const x = MURO + (i % 2 ? -9 : 9); c.moveTo(x, y); c.lineTo(x, y - 24); c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(MURO - GRUESO + 5, y - 9, 15, 4); } c.fillStyle = '#F6F8FF'; c.fillRect(MURO - GRUESO, T.muro - 9, GRUESO * 2, 9); c.restore();
+      tierra = { v, c, n: 0, fin: null };
     }
-    for (const p of s.tiros) { const x = p.x + p.vx * resto, y = p.y + p.vy * resto - p.g * resto * resto / 2, r = p.arma === 'bazuca' ? 10 : p.arma === 'catapulta' || p.arma === 'bola' ? 9 : p.arma === 'maquina' ? 4 : 5.5; u(x, y, k => { bola(k, 0, 0, r + 2, COLOR[p.eq]); bola(k, 0, 0, r, '#fff'); }); }
-    efectos = efectos.filter(e => (e.t += dt) < e.d); for (const e of efectos) { e.x += e.vx * dt; e.y = Math.max(0, e.y + e.vy * dt); e.vy -= 420 * dt; cx.globalAlpha = 1 - e.t / e.d; u(e.x, e.y, k => bola(k, 0, 0, e.r, e.c)); } cx.globalAlpha = 1;
+    for (; tierra.n < s.hoyos.length; tierra.n++) { const [x, y, r] = tierra.fin = s.hoyos[tierra.n], c = tierra.c; c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#1D2A66'; c.beginPath(); c.arc(x, y, r + 6, 0, TAU); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    cx.drawImage(tierra.v, PX(0), PY(ALTO), ANCHO * cam.z, ALTO * cam.z);
+  };
+  const mirar = (s, dt) => {
+    const p = partida, ancho = z => Math.max(0, ANCHO / 2 - W / 2 / z), cerca = Math.max(.5, Math.min(1.25, W / (W < 700 ? 560 : 1000))), todo = Math.min(W / (ANCHO + 40), H / 620); let x, y, z;
+    if (s.fase === 'prepara' && p.mio) { z = Math.min(W / 940, H / 560); x = p.mio.eq ? MURO + 440 : MURO - 440; y = 270; } else if (p.todo || s.fase === 'prepara' || s.fin) { z = todo; x = MURO; y = 300; }
+    else { const q = s.tiros.at(-1), f = activa(s); z = cerca; if (q) { p.visto = 22; p.foco = [q.x, q.y]; } else if (p.visto > 0) p.visto -= dt * TPS; else if (f) p.foco = [f.x, f.y + 40]; [x, y] = p.foco || [MURO, 300]; if (q && q.y > 700) y = 560; }
+    if (p.libre > performance.now() && !p.todo) return; x = Math.max(MURO - ancho(z), Math.min(MURO + ancho(z), x)); y = Math.max(H / 2 / z - 10, y); const k = calma.matches ? 1 : 1 - Math.exp(-dt * 5); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k; cam.z += (z - cam.z) * k;
+  };
+  const E_FIG = .46;
+  const en = (x, y, f, e = 1, volteo) => { cx.save(); cx.translate(PX(x), PY(y)); cx.scale((volteo ? -1 : 1) * cam.z * e, cam.z * e); f(cx); cx.restore(); };
+  const rotulo = (t, x, y, tam, col) => { cx.font = `600 ${tam}px Inter, system-ui, sans-serif`; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 4; cx.strokeStyle = 'rgba(8,10,34,.85)'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y); };
+  const pintar = (s, resto, dt, ahora) => {
+    const p = partida; mirar(s, dt); cx.save(); const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0B0F2E'); g.addColorStop(1, '#3A4FA8'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    cx.fillStyle = '#fff'; for (const [a, b, r, f] of estrellas) { cx.globalAlpha = .35 + .3 * Math.sin(ahora / 900 + f * 9); cx.fillRect(a * W, b * H, r, r); } cx.globalAlpha = 1; bola(cx, W * .82 - cam.x * .03, H * .2, 26, '#F6F1D8');
+    if (temblor > .3) { cx.translate((Math.random() - .5) * temblor, (Math.random() - .5) * temblor); temblor *= .88; }
+    for (const [prof, col, alto] of [[.25, '#141C50', 300], [.5, '#1A2460', 210]]) { cx.fillStyle = col; for (let i = -2; i < 14; i++) { const x = W / 2 + (i * 230 - cam.x * prof - 300) * cam.z * 1.1, k = alto * (.7 + ((i * 37 + 74) % 5) / 9) * cam.z, b = PY(40) - 30 * cam.z; cx.beginPath(); cx.moveTo(x - k * .75, H); cx.lineTo(x - k * .6, b); cx.lineTo(x, b - k); cx.lineTo(x + k * .6, b); cx.lineTo(x + k * .75, H); cx.fill(); } }
+    for (const c of copos) { c[0] += (s.viento * .11 + .006) * dt; c[1] += .05 * c[2] * dt; if (c[1] > 1) c[1] = 0; c[0] = (c[0] + 1) % 1; cx.globalAlpha = .6; cx.fillStyle = '#fff'; cx.fillRect(c[0] * W, c[1] * H, c[2], c[2]); } cx.globalAlpha = 1; // la nevada muestra el viento
+    pintarTierra(s); if (s.fase === 'prepara' && p.mio) { cx.globalAlpha = .1; cx.fillStyle = COLOR[p.mio.eq]; const a = p.mio.eq ? MURO + 60 : 100; cx.fillRect(PX(a), 0, (MURO - 160) * cam.z, H); cx.globalAlpha = 1; }
+    for (const t of s.tumbas) en(t.x, t.y, k => { k.fillStyle = '#fff'; k.beginPath(); k.ellipse(0, 1, 15, 9, 0, Math.PI, 0); k.fill(); gorro(k, 0, -6, 7, COLOR[t.eq]); });
+    const A = activa(s), mio = miTurno(), W_ = s.fase === 'turno' && A ? mio ? p.arma : 'bazuca' : null;
+    for (const f of s.figs) {
+      const j = s.jug[f.j], x = f.px + (f.x - f.px) * resto, y = f.py + (f.y - f.py) * resto, act = A === f, andando = act && s.act.anda && f.quieta, ap = act && mio && W_, izq = ap ? p.mira[0] < 0 : f.dir < 0, bote = calma.matches ? 0 : andando ? Math.abs(Math.sin(ahora / 80)) * 4 : Math.abs(Math.sin(ahora / 420 + f.id)) * 1.2;
+      en(x, y + bote, k => { figura(k, f.tipo, p.color[j.u]); if (act && W_) { k.translate(8, -38); if (ap && !ARMAS[W_].cielo) k.rotate(-Math.atan2(p.mira[1], Math.abs(p.mira[0]))); k.translate(20, 0); arma(k, W_); } }, E_FIG, izq);
+      if (s.t - f.golpe < 5) { cx.globalAlpha = .4; en(x, y + 18, k => bola(k, 0, 0, 20, '#FF5C74')); cx.globalAlpha = 1; }
+      const tx = PX(x), ty = PY(y + 50); if (cam.z > .42) rotulo(corto(p.nombres[j.u]), tx, ty - 13, 11, p.color[j.u]); rotulo(f.hp, tx, ty, cam.z > .42 ? 13 : 11, '#fff'); if (act && !s.fin) { const b = ty - 30 - (calma.matches ? 0 : Math.abs(Math.sin(ahora / 260)) * 7); cx.fillStyle = '#C6FF3D'; cx.beginPath(); cx.moveTo(tx - 8, b - 10); cx.lineTo(tx + 8, b - 10); cx.lineTo(tx, b); cx.fill(); }
+    }
+    if (A && puedoTirar()) { // mira y fuerza
+      const [a, b] = p.mira, q = cargaDe(), D = ARMAS[p.arma], x0 = A.x, y0 = A.y + 18; if (D.cielo) { if (p.blanco !== undefined) { cx.strokeStyle = '#C6FF3D'; cx.lineWidth = 2; cx.setLineDash([7, 6]); cx.beginPath(); cx.moveTo(PX(p.blanco), 0); cx.lineTo(PX(p.blanco), H); cx.stroke(); cx.setLineDash([]); } }
+      else { const R = D.cerca ? 44 : 92; cx.strokeStyle = '#C6FF3D'; cx.lineWidth = 2.5; const mx = PX(x0 + a * R), my = PY(y0 + b * R); cx.beginPath(); cx.arc(mx, my, 8, 0, TAU); cx.moveTo(mx - 12, my); cx.lineTo(mx + 12, my); cx.moveTo(mx, my - 12); cx.lineTo(mx, my + 12); cx.stroke(); for (let i = 0; i < 12; i++) if (q > i / 12) en(x0 + a * (24 + i * 6.2), y0 + b * (24 + i * 6.2), k => bola(k, 0, 0, 2.5 + i * .55, `hsl(${78 - i * 7} 100% 60%)`)); }
+    }
+    for (const t of s.tiros) { const x = t.px + (t.x - t.px) * resto, y = t.py + (t.y - t.py) * resto, giro = t.arma === 'carambano' || t.arma === 'bazuca' ? -Math.atan2(t.vy, t.vx) : ahora / 160; if (!calma.matches && Math.random() < .7) efectos.push({ x, y, vx: 0, vy: 20, r: 2.4, t: 0, d: .45, c: '#DDE7FF' }); en(x, y, k => { k.rotate(giro); proyectil(k, t.arma, t.hijo); }); if (t.mecha) rotulo(Math.max(1, Math.ceil((t.mecha - (s.t - t.nace)) / TPS)), PX(x), PY(y + 20), 14, '#FFC857'); }
+    if (p.trineo) { const t = p.trineo; t.t += dt / 1.8; en(t.x - 700 + 1400 * t.t, 700, k => arma(k, 'trineo'), 2.2); if (t.t > 1) p.trineo = null; }
+    efectos = efectos.filter(e => (e.t += dt) < e.d); for (const e of efectos) { cx.globalAlpha = 1 - e.t / e.d; if (e.onda) { en(e.x, e.y, k => bola(k, 0, 0, e.onda * (.5 + .5 * e.t / e.d), '#fff')); continue; } e.x += e.vx * dt; e.y += e.vy * dt; e.vy -= 420 * dt; en(e.x, e.y, k => bola(k, 0, 0, e.r, e.c)); } cx.globalAlpha = 1;
+    // agua helada
+    const ya = PY(s.agua); if (ya < H) { cx.fillStyle = 'rgba(28,110,180,.82)'; cx.beginPath(); cx.moveTo(-9, H + 9); for (let x = -9; x <= W + 12; x += 12) cx.lineTo(x, ya + (calma.matches ? 0 : Math.sin(x / 34 + ahora / 520) * 4)); cx.lineTo(W + 9, H + 9); cx.fill(); cx.strokeStyle = '#A9E6FF'; cx.lineWidth = 2; cx.beginPath(); for (let x = -9; x <= W + 12; x += 12) cx.lineTo(x, ya + (calma.matches ? 0 : Math.sin(x / 34 + ahora / 520) * 4)); cx.stroke(); }
+    letras = letras.filter(e => (e.t += dt) < e.d); for (const e of letras) {
+      if (!e.globo) { cx.globalAlpha = Math.min(1, (e.d - e.t) * 3); rotulo(e.txt, PX(e.x), PY(e.y + e.t * 34), e.txt[0] === '-' ? 20 : 17, e.txt[0] === '-' ? '#FF8A9B' : '#7FD8FF'); cx.globalAlpha = 1; continue; }
+      const f = s.figs.find(f => f.id === e.id); if (f) { e.x = f.x; e.y = f.y; } cx.font = '600 13px Inter, system-ui, sans-serif'; const w = cx.measureText(e.txt).width + 20, x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, PX(e.x))), y = PY(e.y + 50) - 58; caja(cx, x - w / 2, y - 14, w, 28, 12, '#fff'); cx.beginPath(); cx.moveTo(x - 6, y + 13); cx.lineTo(x + 6, y + 13); cx.lineTo(x, y + 21); cx.fill(); cx.fillStyle = '#12152F'; cx.textAlign = 'center'; cx.fillText(e.txt, x, y + 5);
+    }
     cx.restore();
   };
-  let antes = 0;
-  const bucle = ahora => {
-    const p = partida; if (!p) return; cuadro = requestAnimationFrame(bucle); avanzar(ahora);
-  };
+  const bucle = ahora => { if (!partida) return; cuadro = requestAnimationFrame(bucle); avanzar(ahora); };
   const avanzar = ahora => {
-    const p = partida, dt = Math.min(.05, (ahora - antes) / 1000 || 0); antes = ahora; const t = (J.ahora() - p.t0) / 1000 * TPS;
+    const p = partida, dt = Math.min(.05, Math.max(0, (ahora - antes) / 1000) || 0); antes = ahora; const t = (J.ahora() - p.t0) / 1000 * TPS;
     if (t < 0) { if (vista !== 'sorteo') return; const listo = t > -2.6 * TPS; V('sorteo').querySelector('h2').textContent = listo ? '¡Equipos listos!' : 'Sorteando equipos…'; for (const n of V('sorteo').querySelectorAll('span')) n.textContent = listo || calma.matches ? n.dataset.n : corto(p.nombres[p.uids[Math.floor(ahora / 110 + n.dataset.n.length) % p.uids.length]]); return; }
-    if (vista === 'sorteo') { ver('campo'); medir(); decir('Coloca tus figuras: elige una y toca tu lado del campo.', 6); }
-    if (vista !== 'campo') return; const m = p.motor, fin = m.s.fin; let meta = Math.min(Math.floor(t), LIMITE + 60); if (fin && p.fin) meta = Math.min(meta, p.fin + 50);
-    mostrar(m.hasta(Math.min(meta, m.s.t + 600))); const s = m.s; if (s.fin) p.fin ??= s.t; else p.fin = null;
-    if (p.sel && !elegida()) p.sel = 0; panel(); if (ahora > avT) av.hidden = true;
-    const falta = s.t < PREPARA ? PREPARA - s.t : LIMITE - s.t, seg = Math.max(0, Math.ceil(falta / TPS)); reloj.textContent = s.t < PREPARA ? seg : `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`; reloj.style.color = s.t < PREPARA ? '#C6FF3D' : '';
-    for (const c of marc) { const q = +c.dataset.q, h = p.uids.filter(u => p.equipos[u] === q).map(u => corto(p.nombres[u])).join(' y ') + '|' + `${s.figs.filter(f => f.eq === q).length} en pie, ${s.jug.reduce((a, j) => a + (j.eq === q ? j.quedan : 0), 0)} por crear`; if (c.dataset.h !== h) { c.dataset.h = h; const [a, b] = h.split('|'); c.replaceChildren(a, el('small', '', b)); } }
-    pintar(s, s.fin ? 0 : Math.max(0, Math.min(1, t - s.t)), dt, ahora);
+    if (vista === 'sorteo') { ver('campo'); medir(); decir('Elige una figura y toca tu lado del campo para colocarla', 6); lienzo.focus?.(); }
+    if (vista !== 'campo') return; const m = p.motor;
+    // en turnos ajenos se mira con medio segundo de retraso: así las jugadas que tardan en llegar no provocan saltos
+    const real = miTurno() || m.s.fase === 'prepara' ? t : t - 10; let meta = Math.min(Math.floor(real), LIMITE + 60); if (m.s.fin && p.fin) meta = Math.min(meta, p.fin + 50);
+    mostrar(m.hasta(Math.min(meta, m.s.t + 900))); const s = m.s; if (s.fin) p.fin ??= s.t; else p.fin = null;
+    if (p.anda && !miTurno()) p.anda = 0; if (p.carga && !puedoTirar()) p.carga = 0; panel(); if (ahora > avT) av.hidden = true;
+    const seg = Math.max(0, Math.ceil((s.hasta - s.t) / TPS)); reloj.textContent = s.fase === 'prepara' || s.fase === 'turno' ? seg : '–'; reloj.style.color = seg < 6 && s.fase === 'turno' ? '#FF8A9B' : '#C6FF3D'; const v = Math.round(Math.abs(s.viento) * 5), vt = s.fase === 'prepara' ? 'Preparación' : !v ? 'Sin viento' : s.viento < 0 ? '◀'.repeat(v) + ' viento' : 'viento ' + '▶'.repeat(v); if (vientoE.textContent !== vt) vientoE.textContent = vt;
+    marc.forEach((c, q) => { const fs = s.figs.filter(f => f.eq === q), hp = fs.reduce((a, f) => a + f.hp, 0); p.tot ??= [0, 0]; if (s.fase === 'prepara' || !p.tot[q]) p.tot[q] = Math.max(p.tot[q], hp); const h = `${fs.length}|${hp}`; if (c.dataset.h === h) return; c.dataset.h = h; const b = el('i', 'be-vida'); b.style.setProperty('--v', p.tot[q] ? Math.min(1, hp / p.tot[q]) : 0); c.replaceChildren(p.uids.filter(u => p.equipos[u] === q).map(u => corto(p.nombres[u])).join(' y '), b, el('small', '', `${fs.length} en pie`)); });
+    pintar(s, s.fin ? 1 : Math.max(0, Math.min(1, real - s.t)), dt, ahora);
     if (s.fin && s.t >= p.fin + 45) { p.cerrada = true; ver('fin'); pintarFin(); oirLinea(); }
   };
-  window.MailoBatalla = { estado: () => ({ vista, sala: sala && { dentro: sala.dentro.length, estado: sala.estado, ronda: sala.ronda }, enLinea: gente.length, invitacion: !!invitacion, eq: partida?.mio?.eq, s: partida?.motor.s }), avanzar: () => partida && avanzar(performance.now()), mandar: e => mandar(e), pos: (x, y) => { const r = lienzo.getBoundingClientRect(); return [r.left + X(x), r.top + suelo - y * E]; } };
+  window.MailoBatalla = { estado: () => ({ vista, sala: sala && { dentro: sala.dentro.length, estado: sala.estado, ronda: sala.ronda }, enLinea: gente.length, invitacion: !!invitacion, eq: partida?.mio?.eq, mio: !!partida && miTurno(), tiro: !!partida && puedoTirar(), s: partida?.motor.s }), avanzar: () => partida && avanzar(performance.now()), mandar: e => mandar(e), pos: (x, y) => { const r = lienzo.getBoundingClientRect(); return [r.left + PX(x), r.top + PY(y)]; } };
 };

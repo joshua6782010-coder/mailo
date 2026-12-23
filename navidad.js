@@ -16,7 +16,7 @@
   const guardar = v => { try { localStorage.setItem(CLAVE, v ? 'si' : 'no'); } catch { } };
 
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'navidad.css?v=12'; document.head.append(css);
+  css.rel = 'stylesheet'; css.href = 'navidad.css?v=13'; document.head.append(css);
 
   /* ---------- gorro en el logo ---------- */
   document.querySelectorAll('.logo').forEach(l => l.insertAdjacentHTML('beforeend',
@@ -76,7 +76,7 @@
     }
     cx.globalAlpha = 1;
   };
-  const bucle = t => { paso(Math.min((t - antes) / 1000, .05)); antes = t; cuadro = requestAnimationFrame(bucle); };
+  const bucle = t => { if (!raiz.classList.contains('cs-abierta')) paso(Math.min((t - antes) / 1000, .05)); antes = t; cuadro = requestAnimationFrame(bucle); };
   const mover = () => {
     cancelAnimationFrame(cuadro); cuadro = 0;
     if (!raiz.classList.contains('navidad') || document.hidden) return;
@@ -101,7 +101,7 @@
   botonEquipo.type = 'button'; botonEquipo.className = 'nv-boton be-abrir';
   botonEquipo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c.4-3.6 2.6-5.4 5.5-5.4s5.100 1.800 5.500 5.400M15.500 14.200c3.300-.500 5.500 1.200 6 4.300"/></svg><span>Jugar en equipo</span><b hidden></b>';
   botones.append(botonEquipo);
-  import('./batalla-equipo.js?v=1').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
+  import('./batalla-equipo.js?v=2').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
   const juego = () => {
     const si = raiz.classList.contains('navidad');
     botonJuego.hidden = botonEquipo.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);
@@ -111,7 +111,7 @@
   botonJuego.onclick = () => { jugar = !jugar; juego(); };
   addEventListener('mailo-nieve', juego);
   const guion = document.createElement('script'); guion.src = 'nieve-juego.js?v=8'; document.head.append(guion);
-  const casita = document.createElement('script'); casita.type = 'module'; casita.src = 'casita.js?v=12'; document.head.append(casita);
+  const casita = document.createElement('script'); casita.type = 'module'; casita.src = 'casita.js?v=13'; document.head.append(casita);
   // en computadora va en la cabecera; en celular, al final de la página (nunca encima del contenido)
   const chico = matchMedia('(max-width:900px)');
   const ubicar = () => {
