@@ -52,3 +52,36 @@
   .nv-jugando .cap,.nv-jugando .cap[data-lado]{padding-bottom:max(142px,17vh)}
   .nv-jugando .v-nav{bottom:56px}
 }
+
+/* casita de jengibre (casita.js) */
+.cs-mini{position:fixed;right:clamp(8px,3vw,48px);bottom:6px;z-index:29;width:270px;height:270px;padding:0;transform-origin:100% 100%;transition:transform .6s var(--ease);-webkit-tap-highlight-color:transparent;pointer-events:none}
+.cs-mini i{position:absolute;inset:14% 10% 0;pointer-events:auto;clip-path:polygon(50% 0,100% 46%,92% 100%,8% 100%,0 46%)}
+.cs-mini.chica{transform:scale(.46)}
+.cs-mini[hidden]{display:none}
+.cs-mini canvas,.cs-escena canvas{display:block;width:100%;height:100%}
+.cs-mini span{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:6px 12px;border-radius:14px;background:rgba(14,16,48,.94);border:1px solid var(--linea-2);color:#fff;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s}
+.cs-mini:hover span,.cs-mini:focus-visible span{opacity:1}
+.cs-mini.chica span{display:none}
+.cs-dlg{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#0D1236;color:#fff;overflow:hidden}
+.cs-dlg[open]{animation:cs-abre .8s var(--ease)}
+@keyframes cs-abre{from{clip-path:circle(60px at var(--x) var(--y))}to{clip-path:circle(150vmax at var(--x) var(--y))}}
+.cs-escena{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.cs-arriba,.cs-abajo{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(14px,2.4vw,32px);pointer-events:none}
+.cs-arriba{top:0;align-items:flex-start}.cs-abajo{bottom:0;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.cs-arriba>*,.cs-abajo>*{pointer-events:auto}
+.cs-dlg .cs-pista{max-width:46ch;margin:0;padding:10px 16px;border-radius:16px;background:rgba(9,12,40,.86);color:#fff;font-size:14.5px;line-height:1.45;pointer-events:none}
+.cs-btn{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(9,12,40,.86);color:#fff;font-size:14.5px;white-space:nowrap;transition:background .2s,opacity .2s}
+.cs-btn:hover:not(:disabled){background:rgba(40,46,104,.95)}
+.cs-btn:disabled{color:#8F96BE;cursor:default}
+.cs-btn.cs-lima{background:var(--lima);border-color:var(--lima);color:#0B0D22;font-weight:600}
+.cs-btn.cs-lima:hover{background:#D6FF70}
+.cs-dulces,.cs-acc{display:flex;gap:8px}
+.cs-dulces{padding:6px;border-radius:20px;background:rgba(9,12,40,.86);border:1px solid rgba(255,255,255,.14)}
+.cs-dulces button{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;transition:background .2s,transform .2s var(--ease)}
+.cs-dulces svg{width:28px;height:28px}
+.cs-dulces button:hover{background:rgba(255,255,255,.1)}
+.cs-dulces button[aria-pressed="true"]{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px var(--lima)}
+.cs-dlg[data-modo="dentro"] .cs-dulces,.cs-dlg[data-modo="dentro"] [data-a="deshacer"],.cs-dlg[data-modo="dentro"] [data-a="limpiar"]{visibility:hidden}
+@media (max-width:820px){.cs-abajo{flex-direction:column}.cs-acc{flex-wrap:wrap;justify-content:center}.cs-btn{padding:0 14px}.cs-mini{right:-14px;bottom:0}}
+@media (prefers-reduced-motion:reduce){.cs-dlg[open]{animation:none}.cs-mini{transition:none}}
+@media print{.cs-mini{display:none!important}}

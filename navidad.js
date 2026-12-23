@@ -16,7 +16,7 @@
   const guardar = v => { try { localStorage.setItem(CLAVE, v ? 'si' : 'no'); } catch { } };
 
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'navidad.css?v=5'; document.head.append(css);
+  css.rel = 'stylesheet'; css.href = 'navidad.css?v=7'; document.head.append(css);
 
   /* ---------- gorro en el logo ---------- */
   document.querySelectorAll('.logo').forEach(l => l.insertAdjacentHTML('beforeend',
@@ -104,7 +104,8 @@
   };
   botonJuego.onclick = () => { jugar = !jugar; juego(); };
   addEventListener('mailo-nieve', juego);
-  const guion = document.createElement('script'); guion.src = 'nieve-juego.js?v=4'; document.head.append(guion);
+  const guion = document.createElement('script'); guion.src = 'nieve-juego.js?v=7'; document.head.append(guion);
+  const casita = document.createElement('script'); casita.type = 'module'; casita.src = 'casita.js?v=5'; document.head.append(casita);
   // en computadora va en la cabecera; en celular, al final de la página (nunca encima del contenido)
   const chico = matchMedia('(max-width:900px)');
   const ubicar = () => {

@@ -273,7 +273,7 @@ if (renderer) {
     grupo.rotation.y = px * .18; grupo.rotation.x = -py * .1;
     estrellas.rotation.y = tiempo * .006 + px * .04;
 
-    renderer.render(escena, camara);
+    if (!document.documentElement.classList.contains('cs-abierta')) renderer.render(escena, camara); // descansa mientras la casita ocupa la pantalla
     if (activo && dtForzado === undefined) requestAnimationFrame(cuadro);
   }
   requestAnimationFrame(cuadro);

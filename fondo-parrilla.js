@@ -29,7 +29,7 @@ else {
     nu.uTime.value = t; nu.uT.value = sT.paso(objT, dt); nu.uDim.value = dim; nu.uMouse.value.set(sPx.paso(px, dt), sPy.paso(py, dt));
     estrellas.material.uniforms.uTime.value = t; estrellas.material.uniforms.uDim.value = dim;
     estrellas.rotation.y = t * .006;
-    renderer.render(escena, camara);
+    if (!document.documentElement.classList.contains('cs-abierta')) renderer.render(escena, camara); // descansa mientras la casita ocupa la pantalla
     if (dtF === undefined && !document.hidden) requestAnimationFrame(cuadro);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimo = performance.now(); requestAnimationFrame(cuadro); } });

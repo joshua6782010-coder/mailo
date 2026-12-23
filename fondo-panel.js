@@ -199,7 +199,7 @@ if (!renderer) {
     estrellas.rotation.y = tiempo * .006 + ppx * .04;
     // la cámara queda fija para que el marco coincida con la vista previa al píxel
 
-    renderer.render(escena, camara);
+    if (!document.documentElement.classList.contains('cs-abierta')) renderer.render(escena, camara); // descansa mientras la casita ocupa la pantalla
     if (activo && dtF === undefined) requestAnimationFrame(cuadro);
   }
   requestAnimationFrame(cuadro);
