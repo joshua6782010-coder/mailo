@@ -26,7 +26,7 @@ main,footer{position:relative;z-index:1}
 .pre-tag{position:absolute;right:28px;bottom:28px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris)}
 
 /* ---------- contenedor con scroll ---------- */
-.viaje{position:relative;height:calc(var(--caps,6) * 100vh)}
+.viaje{padding:0;position:relative;height:calc(var(--caps,6) * 100vh)}
 .v-sticky{position:sticky;top:0;height:100vh;overflow:hidden}
 
 /* capítulos de texto apilados */

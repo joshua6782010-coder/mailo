@@ -16,7 +16,7 @@
   const guardar = v => { try { localStorage.setItem(CLAVE, v ? 'si' : 'no'); } catch { } };
 
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'navidad.css?v=2'; document.head.append(css);
+  css.rel = 'stylesheet'; css.href = 'navidad.css?v=5'; document.head.append(css);
 
   /* ---------- gorro en el logo ---------- */
   document.querySelectorAll('.logo').forEach(l => l.insertAdjacentHTML('beforeend',
@@ -88,12 +88,29 @@
   const boton = document.createElement('button');
   boton.type = 'button'; boton.className = 'nv-boton';
   boton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3 10.4l3.4-.9L5.5 6M21 13.6l-3.4.9.9 3.5M21 10.4l-3.4-.9.9-3.5M3 13.6l3.4.9-.9 3.5"/></svg><span></span>';
+  const botones = document.createElement('div'); botones.className = 'nv-botones'; botones.append(boton);
+  // el juego: siempre en la portada; en Envío y Parrilla solo si lo piden, para no estorbar al trabajar
+  const portada = !document.body.classList.contains('panel-body');
+  let jugar = portada;
+  const botonJuego = document.createElement('button');
+  botonJuego.type = 'button'; botonJuego.className = 'nv-boton';
+  botonJuego.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="5.5"/><circle cx="12" cy="7" r="3.6"/><path d="M10.8 6.5h.01M13.2 6.5h.01M12 14.5h.01M12 17h.01M6.8 14 3 11.5M17.2 14l3.8-2.5"/></svg><span></span>';
+  if (!portada) botones.append(botonJuego);
+  const juego = () => {
+    const si = raiz.classList.contains('navidad');
+    botonJuego.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);
+    botonJuego.querySelector('span').textContent = jugar ? 'Guardar la nieve' : 'Jugar con nieve';
+    window.MailoNieve?.encender(si && jugar);
+  };
+  botonJuego.onclick = () => { jugar = !jugar; juego(); };
+  addEventListener('mailo-nieve', juego);
+  const guion = document.createElement('script'); guion.src = 'nieve-juego.js?v=4'; document.head.append(guion);
   // en computadora va en la cabecera; en celular, al final de la página (nunca encima del contenido)
   const chico = matchMedia('(max-width:900px)');
   const ubicar = () => {
     const cta = document.querySelector('.nav-cta'), nav = document.querySelector('.p-nav');
-    if (chico.matches || !(cta || nav)) (document.querySelector('footer') || document.querySelector('main') || document.body).append(boton);
-    else cta ? cta.prepend(boton) : nav.after(boton);
+    if (chico.matches || !(cta || nav)) (document.querySelector('footer') || document.querySelector('main') || document.body).append(botones);
+    else cta ? cta.prepend(botones) : nav.after(botones);
   };
   ubicar(); chico.addEventListener('change', ubicar);
 
@@ -102,7 +119,7 @@
     boton.setAttribute('aria-pressed', si);
     boton.querySelector('span').textContent = si ? 'Quitar tema navideño' : 'Poner tema navideño';
     if (si) { anchoPrevio = 0; luces(); }
-    mover();
+    mover(); juego();
   };
   boton.onclick = () => { const v = !raiz.classList.contains('navidad'); guardar(v); poner(v); };
 

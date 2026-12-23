@@ -31,3 +31,24 @@
 }
 @media (prefers-reduced-motion:reduce){.nv-foco path{animation:none}.nv-boton span{transition:none}}
 @media print{.nv-nieve,.nv-serie,.nv-gorro,.nv-boton{display:none!important}}
+
+/* juego de nieve (nieve-juego.js) */
+.nv-juego{position:fixed;left:0;top:0;z-index:30;pointer-events:none;display:none}
+.nv-jugando .nv-juego{display:block}
+.nv-jugando body{padding-bottom:56px}
+.nv-tomar,.nv-tomar body *{cursor:grab}
+.nv-agarrando,.nv-agarrando body *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.nv-pista{position:fixed;left:50%;bottom:10px;z-index:31;transform:translate(-50%,10px);width:max-content;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:18px;border:1px solid var(--linea-2);background:rgba(14,16,48,.94);color:#fff;font-size:14px;text-align:center;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s,transform .3s var(--ease),visibility .3s}
+.nv-pista.ver{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.nv-botones{display:flex;gap:8px;flex:none}
+@media (max-width:900px){.nv-botones{flex-wrap:wrap;justify-content:center;margin:28px auto 24px;position:relative;z-index:1}.nv-botones .nv-boton{margin:0}}
+@media print{.nv-juego,.nv-pista{display:none!important}}
+.nv-boton[hidden]{display:none}
+/* la portada sube un poco para que la nieve no tape botones ni navegación */
+.nv-jugando .cap[data-lado="abajo"]{padding-bottom:82px}
+.nv-jugando .v-cont{bottom:72px}
+.nv-jugando .v-cap-lbl{display:none}
+@media (max-width:820px){
+  .nv-jugando .cap,.nv-jugando .cap[data-lado]{padding-bottom:max(142px,17vh)}
+  .nv-jugando .v-nav{bottom:56px}
+}
