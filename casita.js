@@ -37,7 +37,7 @@ function crear() {
     estrella: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" fill="#FFC857"/>',
   };
   const NOMBRE = { gomita: 'Gomita', menta: 'Menta', lenteja: 'Chocolate', baston: 'Bastón', estrella: 'Estrella' };
-  dlg.innerHTML = `<div class="cs-escena"></div>
+  dlg.innerHTML = `<div class="cs-escena"></div><p class="cs-globo" aria-hidden="true"></p>
     <div class="cs-arriba"><p class="cs-pista" role="status"></p><button type="button" class="cs-btn" data-a="cerrar">Cerrar</button></div>
     <div class="cs-abajo">
       <div class="cs-dulces" role="group" aria-label="Dulces">${Object.keys(ICONO).map((k, i) => `<button type="button" data-d="${k}" aria-pressed="${!i}" aria-label="${NOMBRE[k]}" title="${NOMBRE[k]}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONO[k]}</svg></button>`).join('')}</div>
@@ -259,7 +259,7 @@ function crear() {
   const poseDentro = () => { const p = V(0, 1.3, FO / 2 - .5); return [p, V(p.x + Math.sin(vista.y) * Math.cos(vista.p), p.y + Math.sin(vista.p), p.z - Math.cos(vista.y) * Math.cos(vista.p))]; };
   const LENTE = { fuera: 38, dentro: 66 };
   const pasar = destino => {
-    if (viaje || modo === destino) return;
+    if (viaje || cine || modo === destino) return;
     abre = 1;
     if (destino === 'dentro') { vista.y = vista.ty = 0; vista.p = vista.tp = -.04; } else { giro.ty = giro.y = 0; giro.tp = giro.p = .1; giro.d = giro.td = 12.5; }
     const [a, la] = [cam.position.clone(), destino === 'dentro' ? V(0, 2.15, 0) : poseDentro()[1]], [b, lb] = destino === 'dentro' ? poseDentro() : poseFuera();
@@ -270,7 +270,76 @@ function crear() {
 
   /* ---------- confeti ---------- */
   const conf = []; const gCon = new THREE.PlaneGeometry(.05, .08);
-  const fiesta = p => { for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(gCon, new THREE.MeshBasicMaterial({ color: PALETA[i % 6], side: 2 })); m.position.copy(p); m.userData = { v: V(azar(-1, 1), azar(1.6, 3.4), azar(-1, 1)), t: 0 }; esc.add(m); conf.push(m); } };
+  const fiesta = (p, cols = PALETA, n = 40, f = 1) => { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(gCon, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: 2 })); m.position.copy(p); m.userData = { v: V(azar(-1, 1), azar(1.6, 3.4), azar(-1, 1)).multiplyScalar(f), t: 0 }; esc.add(m); conf.push(m); } };
+
+  /* ================= ESCENA: el ganador va por la galletita ================= */
+  const globo = dlg.querySelector('.cs-globo');
+  let cine = null, villano = null, piezas = [], bala = null;
+  const crearVillano = ({ gorro, bufanda, arma }) => {
+    const g = new THREE.Group(), nieve = new THREE.MeshStandardMaterial({ color: '#F3F6FF', roughness: .8 }), rama = new THREE.MeshStandardMaterial({ color: '#6B4A35', roughness: 1 });
+    malla(G.esfera, nieve, 0, .38, 0, g).scale.setScalar(.42); const torso = new THREE.Group(); torso.position.y = .92; g.add(torso); malla(G.esfera, nieve, 0, 0, 0, torso).scale.setScalar(.31);
+    for (const y of [-.1, .03, .16]) malla(G.esfera, M.choco, 0, y, .3 - Math.abs(y) * .25, torso).scale.setScalar(.028);
+    const cab = new THREE.Group(); cab.position.y = .4; torso.add(cab); malla(G.esfera, nieve, 0, .03, 0, cab).scale.setScalar(.225);
+    const ojo = new THREE.MeshStandardMaterial({ color: '#04161C', emissive: '#0FB4D4', emissiveIntensity: .75 });
+    for (const s of [-1, 1]) { malla(G.esfera, ojo, s * .085, .08, .195, cab).scale.setScalar(.034); const c = malla(new THREE.BoxGeometry(.12, .026, .03), M.choco, s * .09, .145, .205, cab); c.rotation.z = s * .45; }
+    const nariz = malla(new THREE.ConeGeometry(.04, .24, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#FF8A3D' }), 0, .035, .32, cab); nariz.castShadow = false;
+    const bocota = malla(G.esfera, new THREE.MeshStandardMaterial({ color: '#2A0A12', roughness: 1 }), 0, -.075, .195, cab); bocota.scale.set(.085, .02, .03);
+    malla(new THREE.TorusGeometry(.2, .055, 10, 30).rotateX(Math.PI / 2), goma(bufanda), 0, -.16, 0, cab); malla(new THREE.BoxGeometry(.09, .3, .05), goma(bufanda), .1, -.32, .24, cab);
+    const mg = goma(gorro), cono = malla(new THREE.ConeGeometry(.2, .4, 20), mg, -.03, .36, -.02, cab); cono.rotation.set(-.15, 0, .28); malla(new THREE.TorusGeometry(.19, .055, 10, 30).rotateX(Math.PI / 2), M.glas, 0, .18, 0, cab); malla(G.esfera, M.glas, -.09, .57, -.05, cab).scale.setScalar(.065);
+    const palo = (x1, y1, z1, x2, y2, z2) => { const a = V(x1, y1, z1), b = V(x2, y2, z2), m = malla(new THREE.CylinderGeometry(.018, .025, a.distanceTo(b), 8), rama, 0, 0, 0, torso); m.position.copy(a).lerp(b, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.sub(a).normalize()); };
+    palo(.26, .05, .05, .33, -.02, .42); palo(-.26, .05, .05, .2, -.04, .5); // sostienen el arma
+    const pistola = new THREE.Group(); pistola.position.set(.3, .06, .3); torso.add(pistola);
+    const tubo = (r1, r2, l, m, y, z) => malla(new THREE.CylinderGeometry(r1, r2, l, 22).rotateX(Math.PI / 2), m, 0, y, z, pistola);
+    if (arma === 'bazuca') { tubo(.1, .1, 1, lustre('#6D45E0'), .08, .05); tubo(.15, .1, .16, lustre('#4A2AA8'), .08, .6); tubo(.1, .14, .14, lustre('#4A2AA8'), .08, -.5); for (const z of [-.25, .35]) tubo(.112, .112, .07, lustre(COL.oro), .08, z); }
+    else if (arma === 'pistola') { malla(new THREE.BoxGeometry(.12, .13, .5), lustre(COL.lima), 0, 0, .1, pistola); tubo(.075, .075, .3, lustre(COL.cian), .13, .02); tubo(.035, .035, .18, lustre(COL.rojo), .01, .43); malla(new THREE.BoxGeometry(.08, .2, .1), lustre('#1F9D6B'), 0, -.13, 0, pistola); }
+    else { tubo(.09, .11, .6, lustre('#FF8A1F'), .02, .1); tubo(.19, .09, .22, lustre('#D96A0B'), .02, .5); for (const z of [-.05, .1, .25]) tubo(.115, .115, .04, lustre(COL.oro), .02, z); }
+    g.userData = { torso, cab, bocota, pistola, brinca: 0, base: 0, villano: true }; g.traverse(o => { if (o !== g) o.userData.tocar = g; }); g.scale.setScalar(.74); casa.add(g); return g;
+  };
+  const casaHijo = () => { hijo.visible = true; hijo.position.set(.85, .05, -.95); hijo.rotation.set(0, -.35, 0); hijo.userData.base = .05; };
+  const limpiarCine = () => { cine = null; bala && esc.remove(bala); bala = null; globo.classList.remove('ver'); if (villano) { casa.remove(villano); personajes.splice(personajes.indexOf(villano), 1); villano = null; } piezas.forEach(p => esc.remove(p)); piezas = []; casaHijo(); };
+  const hablar = (texto, quien, alto, grito) => { globo.textContent = texto; globo.classList.toggle('grito', !!grito); globo.classList.add('ver'); cine.habla = { quien, alto }; };
+  const callar = () => { globo.classList.remove('ver'); cine.habla = null; };
+  const desmoronar = () => {
+    hijo.updateWorldMatrix(true, true); const c = hijo.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0));
+    hijo.traverse(o => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry, o.material); o.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.userData = { v: V(azar(.2, 1.5), azar(1, 3), azar(-1, .9)), w: V(azar(-7, 7), azar(-7, 7), azar(-7, 7)) }; esc.add(m); piezas.push(m); });
+    hijo.visible = false; fiesta(c, ['#B4672F', '#8A4A1E', '#D99A5B'], 90, 1.1); fiesta(c, ['#FFFFFF', '#DDE7FF'], 60, 1.2);
+  };
+  /* guion: [segundo, acción] */
+  const GUION = [
+    [2.2, () => { abre = 1; temblor = 1; }],
+    [4.6, () => hablar('¡Ay, no!', hijo, .98)],
+    [6, () => hablar('¡Feliz Navidad, inmundo animal!', villano, 1.52)],
+    [9, () => hablar('¡JA, JA, JA, JA!', villano, 1.52, true)],
+    [11.3, () => { callar(); tirar(); }], [11.8, () => tirar()], [12.3, () => tirar(true)],
+    [13.6, () => { decir('Y así terminó la galletita.'); fiesta(villano.getWorldPosition(V(0, 0, 0)).add(V(0, 1.5, 0))); }],
+  ];
+  const tirar = ultimo => {
+    if (bala) esc.remove(bala); const p = villano.userData.pistola.getWorldPosition(V(0, 0, 0)), d = hijo.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0));
+    p.addScaledVector(d.clone().sub(p).normalize(), .6); bala = malla(G.esfera, M.glas, 0, 0, 0, esc); bala.scale.setScalar(ultimo ? .13 : .08); bala.userData = { a: p, b: d, t: 0, ultimo }; cine.retro = 1; fiesta(p, ['#FFFFFF'], 12, .5);
+  };
+  const separa = () => cam.aspect < .8 ? .44 : .7;
+  const actuar = dt => {
+    const c = cine, antesT = c.t, t = c.t += dt, u = villano.userData, s = separa(), F = FO / 2; for (const [k, f] of GUION) if (antesT < k && t >= k) f();
+    const tramo = (a, b) => suave(Math.max(0, Math.min(1, (t - a) / (b - a))));
+    // el ganador: camina, cruza la puerta y encara a la galletita
+    const e1 = Math.min(1, t / 2.4), e2 = tramo(2.5, 3.9), e3 = tramo(3.9, 4.7);
+    villano.position.x = -s * e3; villano.position.z = lerp(lerp(F + 5, F + .75, e1), .5, e2) - .75 * e3; villano.rotation.y = lerp(Math.PI, Math.PI / 2 - .35, e3) + (t > 13.4 ? (Math.PI * -.35 + .1) * tramo(13.4, 14.1) : 0);
+    const anda = t < 2.4 || (t > 2.5 && t < 4.7); u.base = (t > 2.6 ? .05 : 0) + (anda ? Math.abs(Math.sin(t * 8)) * .13 : t > 13.6 && t < 15 ? Math.abs(Math.sin(t * 7)) * .16 : 0);
+    const rie = t > 9 && t < 11.2, dice = t > 6 && t < 8.6; u.cab.rotation.x = rie ? -.38 + Math.sin(t * 22) * .07 : dice ? Math.sin(t * 9) * .06 : 0; u.torso.rotation.z = rie ? Math.sin(t * 24) * .05 : 0; u.torso.position.y = .92 + (rie ? Math.abs(Math.sin(t * 12)) * .035 : 0);
+    u.bocota.scale.y = rie ? .055 + Math.abs(Math.sin(t * 12)) * .035 : dice ? .02 + Math.abs(Math.sin(t * 13)) * .035 : .02; c.retro = Math.max(0, (c.retro || 0) - dt * 4); u.pistola.position.z = .3 - c.retro * .12; u.pistola.rotation.x = -1.25 * tramo(13.2, 13.9); // la levanta en señal de victoria
+    // la galletita lo ve entrar y tiembla
+    const g = tramo(3.4, 4.6); if (hijo.visible) { hijo.position.x = lerp(.85, s, g) + (t > 4.4 ? Math.sin(t * 46) * .012 : 0); hijo.position.z = lerp(-.95, -.2, g); hijo.rotation.y = lerp(-.35, -Math.PI / 2 + .55, g); hijo.userData.brazo.rotation.z = t > 4.4 ? 1.5 + Math.sin(t * 20) * .3 : .6; }
+    if (bala) { const b = bala.userData; b.t += dt / .16; bala.position.lerpVectors(b.a, b.b, Math.min(1, b.t)); if (b.t >= 1) { esc.remove(bala); bala = null; if (b.ultimo) { desmoronar(); temblor = .5; } else { fiesta(b.b, ['#FFFFFF', '#DDE7FF'], 26, .7); hijo.userData.brinca = .5; } } }
+    // cámara: lo sigue por el camino y entra detrás de él
+    const k = tramo(.2, 2.4), q = tramo(2.8, 4.8), fin = tramo(14.2, 15.4), [pd, ld] = poseDentro();
+    const pos = V(3.6, 2.6, F + 9.5).lerp(V(1.1, 2.1, F + 4.9), k).lerp(V(0, 1.2, F - .42), q), mira = V(0, 1.2, lerp(F + 3.5, F, k)).lerp(V(0, .88, -.25), q); if (t > 11.2 && t < 12.7 && !calma) pos.x += Math.sin(t * 60) * .008;
+    cam.position.copy(pos.lerp(pd, fin)); cam.lookAt(mira.lerp(ld, fin)); cam.fov = lerp(LENTE.fuera + 6, LENTE.dentro * (cam.aspect < .8 ? 1.2 : 1), q);
+    if (c.habla) { const p = c.habla.quien.getWorldPosition(V(0, 0, 0)); p.y += c.habla.alto; p.project(cam); const w = globo.offsetWidth / 2 + 12, x = (p.x + 1) / 2 * innerWidth, X = Math.max(w, Math.min(innerWidth - w, x)); globo.style.transform = `translate(${X}px,${Math.max(globo.offsetHeight + 84, (1 - p.y) / 2 * innerHeight)}px) translate(-50%,-100%)`; globo.style.setProperty('--cola', `${Math.max(12, Math.min(88, 50 + (x - X) / globo.offsetWidth * 100))}%`); }
+    if (t >= 15.4) { cine = null; abre = 0; modo = 'dentro'; Object.assign(vista, { y: 0, p: -.04, ty: 0, tp: -.04 }); u.base = .05; botones(); decir('Y así terminó la galletita. Si cierras la casita, sale otra del horno.'); }
+  };
+  const venganza = d => {
+    if (grande) cerrar(); abrir(); limpiarCine(); villano = crearVillano(d); personajes.push(villano); cine = { t: calma ? 4.55 : 0 }; if (calma) abre = puerta = 1; modo = 'cine'; botones(); decir('El ganador llegó a la casita…');
+  };
 
   /* ================= CUADRO ================= */
   let id = 0, antes = 0, T = 0, mx = 0, visible = false, ultMini = 0, cambioLuz = 0;
@@ -285,19 +354,22 @@ function crear() {
     amigo.userData.brazo.rotation.z = .55 + Math.sin(T * 5) * .35; hijo.userData.brazo.rotation.z = .5 + Math.sin(T * 6 + 1) * .4;
     for (const p of personajes) { const u = p.userData; u.brinca = Math.max(0, u.brinca - dt * 1.5); p.position.y = u.base + Math.abs(Math.sin(u.brinca * Math.PI * 2)) * .32 * u.brinca; }
     if (grande) {
+      for (const p of piezas) { const u = p.userData; if (u.quieta) continue; u.v.y -= 6.5 * dt; p.position.addScaledVector(u.v, dt); p.rotation.x += u.w.x * dt; p.rotation.y += u.w.y * dt; p.rotation.z += u.w.z * dt; p.position.x = Math.max(-1.95, Math.min(1.95, p.position.x)); p.position.z = Math.max(-1.6, Math.min(1.8, p.position.z)); if (p.position.y < .11) { p.position.y = .11; u.v.set(u.v.x * .5, -u.v.y * .3, u.v.z * .5); u.w.multiplyScalar(.45); if (u.v.length() < .35) u.quieta = true; } }
       for (const s of llamas) { const f = (s.userData.f + T * .9) % 1, i = s.userData.f * 40; s.position.set(Math.sin(i) * .2 * (1 - f), .16 + f * .55, .06); s.scale.setScalar(.42 * (1 - f * .75)); s.material.color.setHSL(.11 - f * .09, 1, .5); s.material.opacity = (1 - f) * .8; }
       foquitos.forEach((b, i) => { b.material.emissiveIntensity = 1.15 + Math.sin(T * 2.4 + i * 1.7) * .75; });
       for (let i = 0; i < NC; i++) { let y = pc[i * 3 + 1] - dt * (.55 + i % 5 * .12); if (y < 0) y = 12; pc[i * 3 + 1] = y; pc[i * 3] += Math.sin(T + i) * dt * .15; const x = pc[i * 3], z = pc[i * 3 + 2]; if (Math.abs(x) < 2.9 && Math.abs(z) < 2.8 && y < 5) pc[i * 3 + 1] = 12; } gc.attributes.position.needsUpdate = true; // no nieva dentro
       for (const o of puestos.children) if (o.userData.nace !== undefined) { const t = o.userData.nace += dt * 3.2; if (t >= 1) { o.scale.setScalar(1); delete o.userData.nace; } else o.scale.setScalar(1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2)); }
       for (let i = conf.length; i--;) { const m = conf[i], u = m.userData; u.t += dt; u.v.y -= 5 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += dt * 7; m.rotation.y += dt * 5; if (u.t > 1.8) { esc.remove(m); m.material.dispose(); conf.splice(i, 1); } }
       giro.y = lerp(giro.y, giro.ty, k); giro.p = lerp(giro.p, giro.tp, k); giro.d = lerp(giro.d, giro.td, k); vista.y = lerp(vista.y, vista.ty, k); vista.p = lerp(vista.p, vista.tp, k);
-      let lente = LENTE[modo] * (modo === 'dentro' && cam.aspect < .8 ? 1.2 : 1);
+      if (cine) actuar(dt); else {
+      let lente = (LENTE[modo] || 38) * (modo === 'dentro' && cam.aspect < .8 ? 1.2 : 1);
       if (viaje) {
         const v = viaje; v.t = Math.min(1, v.t + dt / v.dur); const e = suave(v.t), d = v.destino === 'dentro'; cam.position.copy(v.curva.getPoint(e));
         const medio = V(0, 1.2, 0); cam.lookAt(e < .5 ? v.la.clone().lerp(medio, suave(e * 2)) : medio.lerp(v.lb, suave(e * 2 - 1)));
         lente = lerp(LENTE[d ? 'fuera' : 'dentro'], lente, e); if (v.t >= 1) { viaje = null; if (!d) abre = 0; }
       } else { const [p, l] = modo === 'dentro' ? poseDentro() : poseFuera(); cam.position.copy(p); cam.lookAt(l); }
-      cam.fov = lente; cam.updateProjectionMatrix();
+      cam.fov = lente; }
+      cam.updateProjectionMatrix();
       { const l = Math.hypot(cam.position.x, cam.position.z) || 1; niebla.near = Math.max(12, l + 3); niebla.far = niebla.near + 24; for (const [g, x, z] of pinos) g.visible = x * cam.position.x / l + z * cam.position.z / l < .6; } // ningún pino tapa la vista
     } else { // chica
       giro.y = lerp(giro.y, -.42 + mx * .8, 1 - Math.exp(-dt * 4)); cam.fov = 26; cam.updateProjectionMatrix();
@@ -331,13 +403,15 @@ function crear() {
     caja.append(lienzo); raiz.classList.add('cs-abierta'); Object.assign(giro, { y: -.9, p: .3, d: 21, ty: -.45, tp: .13, td: 13.5 });
     ambiente(); medir(); botones(); decir('Toca la casita para pegar dulces. Arrastra para girarla.'); dlg.showModal(); seguir();
   };
-  dlg.addEventListener('close', () => { grande = false; abre = 0; puerta = 0; viaje = null; mini.prepend(lienzo); raiz.classList.remove('cs-abierta'); ambiente(); medir(); while (conf.length) esc.remove(conf.pop()); seguir(); });
+  const recoger = () => { if (!grande || dlg.open) return; limpiarCine(); grande = false; abre = 0; puerta = 0; viaje = null; mini.prepend(lienzo); raiz.classList.remove('cs-abierta'); dispatchEvent(new Event('mailo-casita-cierra')); ambiente(); medir(); while (conf.length) esc.remove(conf.pop()); seguir(); };
+  const cerrar = () => { dlg.close(); recoger(); };
+  dlg.addEventListener('close', recoger); // también con Esc
   mini.onclick = abrir;
   dlg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.d) { elegido = b.dataset.d; dlg.querySelectorAll('[data-d]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
     const a = b.dataset.a;
-    if (a === 'cerrar') dlg.close();
+    if (a === 'cerrar') cerrar();
     if (a === 'puerta') pasar(modo === 'dentro' ? 'fuera' : 'dentro');
     if (a === 'deshacer' && historia.length) { lista = historia.pop(); pintar(); guardar(); botones(); }
     if (a === 'limpiar' && lista.length) { historia.push(lista); lista = []; pintar(); guardar(); botones(); decir('Dulces quitados. Con «Deshacer» regresan.'); }
@@ -347,7 +421,7 @@ function crear() {
   const rayo = new THREE.Raycaster(), dedos = new Map(); let movido = 0, pinza = 0;
   const apuntar = e => { const r = caja.getBoundingClientRect(); rayo.setFromCamera(new THREE.Vector2((e.clientX - r.x) / r.width * 2 - 1, -(e.clientY - r.y) / r.height * 2 + 1), cam); return rayo.intersectObjects(casa.children, true).find(h => h.object.userData.tocar || h.object.userData.puerta || pegables.includes(h.object)); };
   const tocar = e => {
-    if (viaje) return; const h = apuntar(e); if (!h) return; const u = h.object.userData;
+    if (viaje || cine) return; const h = apuntar(e); if (!h) return; const u = h.object.userData;
     if (u.tocar) { const p = u.tocar; p.userData.brinca = 1; if (p === arbol) { cambioLuz++; foquitos.forEach((b, i) => b.material.emissive.set(PALETA[(i + cambioLuz) % 6])); } if (p.userData.regalo || p === hijo || p === amigo) fiesta(p.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0))); return; }
     if (u.puerta) return pasar(modo === 'dentro' ? 'fuera' : 'dentro');
     if (modo === 'fuera' && pegables.includes(h.object)) colocar(h);
@@ -355,10 +429,10 @@ function crear() {
   caja.addEventListener('pointerdown', e => { caja.setPointerCapture?.(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) movido = 0; else { movido = 99; const [a, b] = [...dedos.values()]; pinza = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
   caja.addEventListener('pointermove', e => {
     const a = dedos.get(e.pointerId);
-    if (!a) { if (e.pointerType === 'mouse' && !viaje) { const h = apuntar(e), u = h?.object.userData; caja.style.cursor = u && (u.puerta || u.tocar) ? 'pointer' : modo === 'fuera' && pegables.includes(h?.object) ? 'copy' : 'grab'; } return; }
+    if (!a) { if (e.pointerType === 'mouse' && !viaje && !cine) { const h = apuntar(e), u = h?.object.userData; caja.style.cursor = u && (u.puerta || u.tocar) ? 'pointer' : modo === 'fuera' && pegables.includes(h?.object) ? 'copy' : 'grab'; } return; }
     const dx = e.clientX - a[0], dy = e.clientY - a[1]; dedos.set(e.pointerId, [e.clientX, e.clientY]); movido += Math.abs(dx) + Math.abs(dy);
     if (dedos.size === 2) { const [p, q] = [...dedos.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); giro.td = Math.min(20, Math.max(7.5, giro.td * pinza / (d || 1))); pinza = d; return; }
-    if (movido < 6) return; caja.style.cursor = 'grabbing';
+    if (movido < 6 || cine) return; caja.style.cursor = 'grabbing';
     if (modo === 'dentro') { vista.ty -= dx * .0045; vista.tp = Math.max(-.7, Math.min(.8, vista.tp + dy * .0035)); } else { giro.ty -= dx * .0065; giro.tp = Math.max(-.08, Math.min(1.1, giro.tp + dy * .005)); }
   });
   const soltar = e => { if (!dedos.delete(e.pointerId)) return; if (e.type === 'pointerup' && movido < 6) tocar(e); caja.style.cursor = ''; };
@@ -367,12 +441,12 @@ function crear() {
 
   /* ---------- conexión con el juego de nieve ---------- */
   window.MailoCasita = {
-    abrir, pasar, paso, golpe: () => { temblor = 1; amigo.userData.brinca = 1; seguir(); },
+    abrir, pasar, paso, venganza, puerta: si => { if (!grande) abre = si ? 1 : 0; seguir(); }, golpe: () => { temblor = 1; amigo.userData.brinca = 1; seguir(); },
     zona: () => { if (!visible || grande) return null; const r = mini.getBoundingClientRect(); return { x: r.x + r.width * .2, y: r.y + r.height * .22, w: r.width * .6, h: r.height * .78 }; },
-    estado: () => ({ visible, grande, modo, viajando: !!viaje, dulces: lista.length, puerta: +puerta.toFixed(2), llamadas: rd.info.render.calls, triangulos: rd.info.render.triangles }),
+    estado: () => ({ visible, grande, modo, viajando: !!viaje, cine: cine && +cine.t.toFixed(1), galletita: hijo.visible, dulces: lista.length, puerta: +puerta.toFixed(2), llamadas: rd.info.render.calls, triangulos: rd.info.render.triangles }),
   };
   ambiente(); medir(); acomodar();
-  return si => { visible = si; mini.hidden = !si; if (!si && dlg.open) dlg.close(); seguir(); if (si && calma) requestAnimationFrame(() => paso(0)); };
+  return si => { visible = si; mini.hidden = !si; if (!si && dlg.open) cerrar(); seguir(); if (si && calma) requestAnimationFrame(() => paso(0)); };
 }
 
 /* aparece y se va con el juego */

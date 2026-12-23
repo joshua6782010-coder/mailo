@@ -145,9 +145,26 @@
     const vs = vivos();
     if (fase === 'pelea' && vs.length < 2) {
       fase = 'fin'; reloj = 0; const g = vs[0];
-      if (g) { const k = pila(g)[2]; fiesta(k.x, k.y - 20); avisar(`¡Ganó el muñeco ${NOMBRE[g.traje.gorro] || ''}! Arma otro para la revancha.`, 5000); } else avisar('¡Empate! Todos quedaron hechos nieve.', 4000);
+      if (g) { const k = pila(g)[2]; fiesta(k.x, k.y - 20); avisar(`¡Ganó el muñeco ${NOMBRE[g.traje.gorro] || ''}!`, 4000); } else avisar('¡Empate! Todos quedaron hechos nieve.', 4000);
     }
-    if (fase === 'fin') { for (const g of vs) { g.vida.salto = Math.abs(Math.sin(reloj * 7)) * 26; g.vida.ang = -1.2 * g.vida.dir + (g.vida.dir < 0 ? Math.PI : 0); } if (reloj > 4) { for (const g of vs) g.vida = null; fase = null; } return; }
+    if (fase === 'fin') { for (const g of vs) { g.vida.salto = Math.abs(Math.sin(reloj * 7)) * 26; g.vida.ang = -1.2 * g.vida.dir + (g.vida.dir < 0 ? Math.PI : 0); } if (reloj > 4) {
+        if (vs[0] && window.MailoCasita?.zona()) { fase = 'camino'; reloj = 0; window.MailoCasita.puerta(true); avisar('Y ahora va por la galletita…', 3500); }
+        else { for (const g of vs) g.vida = null; fase = null; }
+      }
+      return;
+    }
+    if (fase === 'camino') { // el ganador se mete a la casita y la escena sigue en 3D
+      const g = vs[0], z = window.MailoCasita?.zona();
+      if (!g || !z) { if (g) g.vida = null; window.MailoCasita?.puerta(false); fase = null; return; }
+      if (g === mano || !g.quieta) { reloj = Math.min(reloj, 6); return; }
+      const meta = z.x + z.w / 2, falta = meta - g.x, v = g.vida; v.dir = falta < 0 ? -1 : 1; v.ang = v.dir < 0 ? Math.PI : 0;
+      v.salto = Math.abs(Math.sin(reloj * 8)) * 18; g.x = tope(g.x + Math.sign(falta) * Math.min(Math.abs(falta), 190 * dt), g.r, W - g.r); v.rueda = (v.rueda || 0) + v.dir * 190 * dt;
+      if (Math.abs(falta) < 8 || Math.abs(g.x - tope(meta, g.r, W - g.r)) < 8 || reloj > 12) {
+        const d = { ...g.traje, arma: v.arma }; for (const p of pila(g)) { rociar(p.x, p.y, 8, 120); bolas.splice(bolas.indexOf(p), 1); }
+        fase = null; window.MailoCasita.venganza(d);
+      }
+      return;
+    }
     const esc = tope(W / 1100, .42, 1.2);
     for (const b of vs) {
       const v = b.vida; v.golpe = Math.max(0, v.golpe - dt * 4); v.retro = Math.max(0, v.retro - dt * 4);
@@ -411,6 +428,7 @@
     invitar();
   };
   let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => { if (activo) { medir(); pintar(); despertar(); } }, 120); });
+  addEventListener('mailo-casita-cierra', despertar);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(cuadro); cuadro = 0; } else despertar(); });
   window.MailoNieve = { encender, paso: dt => { paso(dt); pintar(); }, estado: () => ({ activo, fase, vivos: vivos().map(b => ({ x: b.x | 0, hp: b.vida.hp | 0, arma: b.vida.arma })), tiros: tiros.length, corriendo: !!cuadro, bolas: bolas.map(b => ({ x: b.x | 0, y: b.y | 0, r: +b.r.toFixed(1), quieta: b.quieta, piso: !b.sobre, muneco: !!b.traje })), motas: motas.length, W, H }) };
   dispatchEvent(new Event('mailo-nieve'));
