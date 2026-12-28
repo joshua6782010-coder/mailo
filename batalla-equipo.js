@@ -10,7 +10,7 @@
    El escenario 3D está en batalla-3d.js.
    Combate por turnos de artillería: terreno que se rompe, viento, agua y armas
    ========================================================= */
-import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, TORRE } from './batalla-sim.js?v=4';
+import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, TORRE } from './batalla-sim.js?v=5';
 
 const VERSION_NUBE = './nube.js?v=4', LATIDO = 120000, VIGENTE = 270000, SORTEO = 5500, CLAVE = 'mailo-equipo', CLAVE_SALA = 'mailo-sala';
 const COLOR = ['#22D3EE', '#FF5C74'], EQUIPO = ['Equipo Hielo', 'Equipo Fuego'];
@@ -176,7 +176,7 @@ export const montar = boton => {
   const PX = x => (x - cam.x) * cam.z + W / 2, PY = y => H / 2 - (y - cam.y) * cam.z, MX = px => (px - W / 2) / cam.z + cam.x, MY = py => cam.y - (py - H / 2) / cam.z;
   /* escenario 3D (batalla-3d.js); si el equipo no puede con WebGL, queda el dibujo plano */
   let tres = null, pide3 = null; const P = (x, y) => tres ? tres.proyectar(x, y) : [PX(x), PY(y)], Q = (px, py) => tres ? tres.plano(px, py) : [MX(px), MY(py)];
-  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=2').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
+  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=3').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
   const iconos3 = () => { if (!tres) return; botonesArma.forEach(({ b, k }) => tres.icono(b.querySelector('canvas'), 'arma', k)); if (partida) botonesTipo.forEach(b => tres.icono(b.querySelector('canvas'), 'figura', b.dataset.k, partida.color[partida.yo] || COLOR[0])); };
   const yoEn = () => partida.motor.s.jug.find(j => j.u === partida.yo), miTurno = () => { const s = partida.motor.s; return !!s.act && !s.fin && s.jug[s.act.j].u === partida.yo; }, puedoTirar = () => miTurno() && partida.motor.s.fase === 'turno' && !!activa(partida.motor.s);
   const nombre = i => corto(partida.nombres[partida.motor.s.jug[i].u]);

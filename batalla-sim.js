@@ -36,7 +36,7 @@ export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segu
 };
 // torreta: premio que cae en paracaídas y se queda fija; dispara sola al terminar cada turno de su dueño (no se elige como arma)
 Object.defineProperty(ARMAS, 'torreta', { value: { nombre: 'Torreta', golpe: 16, area: 22, empuje: 4, auto: true } });
-export const TORRE = { hp: 80, cada: 4, max: 2, alcance: 750 };
+export const TORRE = { hp: 80, cada: 4, max: 2 };
 export const directa = W => !!(W.cerca || W.recto || W.cielo || W.deja || W.corre); // no se carga fuerza
 export const MEJORA = [0, 2, 3]; // costo de subir a nivel 2 y 3
 const N_GOLPE = [1, 1.25, 1.55], N_AREA = [1, 1.12, 1.25];
@@ -117,7 +117,7 @@ const muere = (s, f, agua, fx) => {
 const alcanzado = (s, f, p, golpe, fx) => { if (p.mitad && f.ataque !== p.ataque) { f.ataque = p.ataque; golpe = Math.max(golpe, Math.ceil(f.max * p.mitad)); } herir(s, f, golpe, fx); };
 const estalla = (s, p, fx) => {
   s.hoyos.push([Math.round(p.x), Math.round(p.y), Math.round(p.area * .82)]); fx.push({ k: 'pum', x: p.x, y: p.y, area: p.area, arma: p.arma });
-  for (const f of [...s.figs]) { f.quieta = false; if (p.total && f.eq === s.jug[p.j].eq) continue; const a = f.x - p.x, b = f.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + RADIO; if (d >= R) continue; const k = 1 - d / R, q = p.empuje * (.35 + .65 * k), m = Math.max(d, 4); f.vx += a / m * q; f.vy += b / m * q * .8 + q * .45; f.salto = false; alcanzado(s, f, p, p.golpe * Math.min(1, k * 1.35 + .12), fx); }
+  for (const f of [...s.figs]) { f.quieta = false; if ((p.total || p.arma === 'torreta') && f.eq === s.jug[p.j].eq) continue; const a = f.x - p.x, b = f.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + RADIO; if (d >= R) continue; const k = 1 - d / R, q = p.empuje * (.35 + .65 * k), m = Math.max(d, 4); f.vx += a / m * q; f.vy += b / m * q * .8 + q * .45; f.salto = false; alcanzado(s, f, p, p.golpe * Math.min(1, k * 1.35 + .12), fx); }
   if (p.total) { for (const f of [...s.figs]) if (f.eq !== s.jug[p.j].eq) herir(s, f, f.hp, fx); s.fin = { gana: s.jug[p.j].eq }; fx.push({ k: 'fin' }); }
   for (const t of s.torres) { const a = t.x - p.x, b = t.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + 16; if (d < R && !(p.total && t.eq === s.jug[p.j].eq)) t.hp -= Math.round(p.golpe * Math.min(1, (1 - d / R) * 1.35 + .12)); }
   for (const t of s.torres) if (t.hp <= 0) fx.push({ k: 'rota', x: t.x, y: t.y }); s.torres = s.torres.filter(t => t.hp > 0);
@@ -126,7 +126,8 @@ const estalla = (s, p, fx) => {
 const terminarTurno = s => { if (s.act) s.act.anda = 0; s.fase = 'pausa'; s.hasta = s.t + TPS; };
 /* ---------- torretas ---------- */
 const soltarTorre = (s, fx) => { // cae junto a una figura de alguien al azar
-  const js = s.jug.map((j, i) => i).filter(i => s.figs.some(f => f.j === i) && s.torres.filter(t => t.j === i).length < TORRE.max); if (!js.length) return;
+  let js = s.jug.map((j, i) => i).filter(i => s.figs.some(f => f.j === i) && s.torres.filter(t => t.j === i).length < TORRE.max); if (!js.length) return;
+  const e = azar(s) < .5 ? 0 : 1, suyos = js.filter(i => s.jug[i].eq === e); if (suyos.length) js = suyos; // misma suerte para los dos equipos, aunque sean 2 contra 1
   const i = js[Math.floor(azar(s) * js.length)], fs = s.figs.filter(f => f.j === i), f = fs[Math.floor(azar(s) * fs.length)], l = azar(s) < .5 ? 1 : -1;
   for (const d of [42 * l, -42 * l, 70 * l, -70 * l, 0]) {
     const x = Math.round(f.x + d); if (x < 50 || x > ANCHO - 50 || Math.abs(x - MURO) < 45 || s.torres.some(t => Math.abs(t.x - x) < 34)) continue; let y = ALTO; while (y > s.agua && !solido(s, x, y)) y -= 2; if (y < s.agua + 20) continue;
@@ -140,11 +141,20 @@ const moverTorres = (s, fx) => {
   }
   s.torres = s.torres.filter(t => t.hp > 0);
 };
-const disparanTorres = (s, fx) => { // un tiro por torreta al rival más cercano; pasa sobre las figuras de su equipo
+const llega = (s, t, y, vx, vy) => { // recorre el tiro antes de hacerlo: ¿toca a un rival sin chocar con el muro o el terreno?
+  let x = t.x; for (let q = 0; q < 170; q++) {
+    vy -= G; const n = Math.max(1, Math.ceil(Math.sqrt(vx * vx + vy * vy) / 4));
+    for (let k = 0; k < n; k++) { x += vx / n; y += vy / n; for (const f of s.figs) if (f.eq !== t.eq) { const a = f.x - x, b = f.y + 16 - y; if (a * a + b * b < 300) return true; } if (solido(s, x, y)) return false; }
+    if (y < s.agua) return false;
+  } return false;
+};
+const disparanTorres = (s, fx) => { // un tiro por torreta, siempre contra el equipo contrario: el rival más cercano al que sí le llegue
   let n = 0; for (const t of s.torres) {
-    if (t.j !== s.act.j) continue; let m = null, cerca = TORRE.alcance; for (const f of s.figs) { const d = Math.abs(f.x - t.x); if (f.eq !== t.eq && d < cerca) { cerca = d; m = f; } } if (!m) continue;
-    const N = 60, y = t.y + 32, golpe = ARMAS.torreta.golpe * (.8 + azar(s) * .4), p = { j: t.j, f: 0, arma: 'torreta', golpe, area: ARMAS.torreta.area, empuje: ARMAS.torreta.empuje, nace: s.t, ataque: s.t, mitad: 0, total: false, x: t.x, y, px: t.x, py: y, vx: (m.x - t.x) / N, vy: (m.y + 16 - y) / N + G * (N + 1) / 2, mecha: 0 };
-    t.dir = m.x < t.x ? -1 : 1; s.tiros.push(p); fx.push({ k: 'tiro', x: t.x, y }); n++;
+    if (t.j !== s.act.j) continue; const rivales = s.figs.filter(f => f.eq !== t.eq).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x) || a.id - b.id); if (!rivales.length) continue;
+    const y = t.y + 32, tiro = (m, N) => [(m.x - t.x) / N, (m.y + 16 - y) / N + G * (N + 1) / 2]; let v = null, blanco = rivales[0];
+    buscar: for (const m of rivales.slice(0, 8)) for (const N of [50, 65, 85, 110]) { const c = tiro(m, N); if (llega(s, t, y, c[0], c[1])) { v = c; blanco = m; break buscar; } } v ||= tiro(blanco, 85);
+    const golpe = ARMAS.torreta.golpe * (.8 + azar(s) * .4), p = { j: t.j, f: 0, arma: 'torreta', golpe, area: ARMAS.torreta.area, empuje: ARMAS.torreta.empuje, nace: s.t, ataque: s.t, mitad: 0, total: false, x: t.x, y, px: t.x, py: y, vx: v[0], vy: v[1], mecha: 0 };
+    t.dir = blanco.x < t.x ? -1 : 1; s.tiros.push(p); fx.push({ k: 'tiro', x: t.x, y }); n++;
   } return n;
 };
 const siguiente = (s, fx) => {

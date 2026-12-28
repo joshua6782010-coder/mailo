@@ -5,7 +5,7 @@
    Isla de pan de jengibre con betún de nieve que se esculpe con cada explosión.
    ========================================================= */
 import * as T from './js/vendor/three.module.min.js';
-import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=4';
+import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=5';
 
 const V = T.Vector3, C = (h, k = new T.Color()) => k.set(h);
 /* ---------- piezas de colores unidas en una sola malla (un solo dibujo por personaje) ---------- */
