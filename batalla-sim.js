@@ -27,7 +27,7 @@ export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segu
   pinata:    { nombre: 'Piñata',          nota: 'Rebota 4 s y se parte en 5',  costo: 3, golpe: 26, area: 38, empuje: 7,  hijos: 5, mecha: 80 },
   vela:      { nombre: 'Vela dinamita',   nota: 'Déjala a tus pies y corre: truena a los 6 s', costo: 3, golpe: 72, area: 84, empuje: 13, mecha: 120, deja: true },
   bola:      { nombre: 'Bola gigante',    nota: 'Rueda cuesta abajo y truena a los 6 s', costo: 3, golpe: 56, area: 72, empuje: 12, mecha: 120, roce: .985, bote: .3 },
-  reno:      { nombre: 'Reno loco',       nota: 'Corre, salta y truena al topar con un rival', costo: 4, golpe: 60, area: 66, empuje: 12, mecha: 160, corre: true, espera: 1 },
+  reno:      { nombre: 'Reno loco',       nota: 'Embiste 6 s bajando vida a los rivales y al final truena', costo: 4, golpe: 45, area: 66, empuje: 12, mecha: 120, corre: true, embiste: 8, espera: 1 },
   trineo:    { nombre: 'Trineo aéreo',    nota: 'Lluvia de regalos',           costo: 4, golpe: 30, area: 42, empuje: 8,  cielo: 5, espera: 2 },
   estrella:  { nombre: 'Estrella fugaz',  nota: 'Cae del cielo donde toques',  costo: 5, golpe: 66, area: 78, empuje: 13, cielo: 1, espera: 2 },
   mega:      { nombre: 'Mega regalo',     nota: 'Explosión gigante a los 7 s', costo: 5, golpe: 78, area: 105, empuje: 14, mecha: 140, espera: 3 },
@@ -214,11 +214,15 @@ const D8 = [[1, 0], [.7071, .7071], [0, 1], [-.7071, .7071], [-1, 0], [-.7071, -
 const volar = (s, p, fx) => { // devuelve true mientras siga en el aire
   const W = ARMAS[p.arma];
   if (W.corre) { // el reno: camina, brinca las paredes y si no puede, da la vuelta
+    const toca = s.figs.filter(f => { const a = f.x - p.x, b = f.y - p.y; return f.eq !== s.jug[p.j].eq && a * a + b * b < 900; }), edad = s.t - p.nace;
+    if (edad % 8 === 0) { const g = W.embiste * p.golpe / W.golpe; for (const f of toca) herir(s, f, g, fx); for (const t of s.torres) if (t.eq !== s.jug[p.j].eq && Math.abs(t.x - p.x) < 28 && Math.abs(t.y - p.y) < 34) { t.hp -= Math.round(g); if (t.hp <= 0) fx.push({ k: 'rota', x: t.x, y: t.y }); } s.torres = s.torres.filter(t => t.hp > 0); }
     p.vy -= G; if (p.vy <= 0 && solido(s, p.x, p.y - 1.5)) {
-      p.vy = 0; const x = p.x + p.dir * 3.4; let y = p.y + 10; if (!solido(s, x, y) && !solido(s, x, y + 12)) { while (y > p.y - 10 && !solido(s, x, y - 1)) y--; p.x = x; p.y = y; p.salto = false; } else if (p.salto) { p.dir = -p.dir; p.salto = false; } else { p.vy = 8.5; p.salto = true; }
+      p.vy = 0; const x = p.x + p.dir * (toca.length ? 1.5 : 3.4); // va más lento mientras embiste
+      let q = p.y + 8; while (q > s.agua + 8 && !solido(s, x, q)) q -= 3; if (q <= s.agua + 8) { p.dir = -p.dir; p.salto = false; return edad < p.mecha || (p.y += 9, estalla(s, p, fx), false); } // no se tira al agua: da la vuelta
+      let y = p.y + 10; if (!solido(s, x, y) && !solido(s, x, y + 12)) { while (y > p.y - 10 && !solido(s, x, y - 1)) y--; p.x = x; p.y = y; p.salto = false; } else if (p.salto) { p.dir = -p.dir; p.salto = false; } else { p.vy = 8.5; p.salto = true; }
     } else { const x = p.x + p.dir * 2.6; if (!solido(s, x, p.y + 4) && !solido(s, x, p.y + 18)) p.x = x; const n = Math.max(1, Math.ceil(Math.abs(p.vy) / 2)); for (let k = 0; k < n; k++) { const y = p.y + p.vy / n; if (solido(s, p.x, p.vy > 0 ? y + 22 : y)) { p.vy = 0; break; } p.y = y; } }
     if (p.y < s.agua) { fx.push({ k: 'chapuzon', x: p.x, y: s.agua }); return false; }
-    if (s.t - p.nace >= p.mecha || s.figs.some(f => { const a = f.x - p.x, b = f.y - p.y; return f.eq !== s.jug[p.j].eq && a * a + b * b < 420; })) { p.y += 9; estalla(s, p, fx); return false; } return true;
+    if (edad >= p.mecha) { p.y += 9; estalla(s, p, fx); return false; } return true;
   }
   if (p.fuego) { // llama: cae, se queda y quema a quien esté cerca
     p.vy -= G; const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 3)); for (let k = 0; k < n; k++) { const x = p.x + p.vx / n, y = p.y + p.vy / n; if (solido(s, x, y)) { p.vx = 0; p.vy = 0; break; } p.x = x; p.y = y; } if (p.y < s.agua || s.t - p.nace > W.quema) return false;

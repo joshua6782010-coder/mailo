@@ -10,7 +10,7 @@
    El escenario 3D está en batalla-3d.js.
    Combate por turnos de artillería: terreno que se rompe, viento, agua y armas
    ========================================================= */
-import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, VIDA } from './batalla-sim.js?v=7';
+import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, VIDA } from './batalla-sim.js?v=8';
 
 const VERSION_NUBE = './nube.js?v=4', LATIDO = 120000, VIGENTE = 270000, SORTEO = 5500, CLAVE = 'mailo-equipo', CLAVE_SALA = 'mailo-sala';
 const COLOR = ['#22D3EE', '#FF5C74'], EQUIPO = ['Equipo Hielo', 'Equipo Fuego'];
@@ -176,14 +176,14 @@ export const montar = boton => {
   const PX = x => (x - cam.x) * cam.z + W / 2, PY = y => H / 2 - (y - cam.y) * cam.z, MX = px => (px - W / 2) / cam.z + cam.x, MY = py => cam.y - (py - H / 2) / cam.z;
   /* escenario 3D (batalla-3d.js); si el equipo no puede con WebGL, queda el dibujo plano */
   let tres = null, pide3 = null; const P = (x, y) => tres ? tres.proyectar(x, y) : [PX(x), PY(y)], Q = (px, py) => tres ? tres.plano(px, py) : [MX(px), MY(py)];
-  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=5').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
+  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=6').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
   const iconos3 = () => { if (!tres) return; botonesArma.forEach(({ b, k }) => tres.icono(b.querySelector('canvas'), 'arma', k)); if (partida) botonesTipo.forEach(b => tres.icono(b.querySelector('canvas'), 'figura', b.dataset.k, partida.color[partida.yo] || COLOR[0])); };
   const yoEn = () => partida.motor.s.jug.find(j => j.u === partida.yo), miTurno = () => { const s = partida.motor.s; return !!s.act && !s.fin && s.jug[s.act.j].u === partida.yo; }, puedoTirar = () => miTurno() && partida.motor.s.fase === 'turno' && !!activa(partida.motor.s);
   const nombre = i => corto(partida.nombres[partida.motor.s.jug[i].u]);
 
   /* ---------- controles ---------- */
   const botonesTipo = Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'be-op'); b.type = 'button'; b.dataset.k = k; b.append(el('span', '', t.nombre), el('small', '', t.nota)); L('tipos').append(b); b.onclick = () => { if (partida.tipo === k) return crear(k); partida.tipo = k; panel(true); decir('Toca tu lado del campo para colocarla'); }; return b; });
-  const botonesArma = Object.entries(ARMAS).map(([k, a]) => { const b = el('button', 'be-op'); b.type = 'button'; b.title = `${a.nombre}: ${a.nota.toLowerCase()}`; b.append(icono(c => arma(c, k), 1.7, 62, 54), el('span', '', a.nombre), el('small')); L('armas').append(b); b.onclick = () => { const j = yoEn(); if (!j) return; if (!j.armas[k]) { mandar({ k: 'arma', arma: k }); decir(`${a.nombre}: ${a.nota.toLowerCase()}`); } partida.arma = k; panel(true); if (a.cielo) partida.todo = true; if (j.armas[k]) decir(a.mueve ? 'Toca el lugar a donde quieres ir. Después todavía puedes disparar' : a.cielo ? 'Toca el punto donde caerá' : a.deja ? 'Toca para dejarla a tus pies y aléjate: truena a los 6 segundos' : a.corre ? 'Toca hacia el lado al que debe correr' : a.cerca ? 'Acércate a un rival y toca hacia él' : a.recto ? 'Toca hacia donde quieras disparar' : `${a.nota}. Mantén presionado para cargar y suelta`); }; return { b, k }; });
+  const botonesArma = Object.entries(ARMAS).map(([k, a]) => { const b = el('button', 'be-op'); b.type = 'button'; b.title = `${a.nombre}: ${a.nota.toLowerCase()}`; b.append(icono(c => arma(c, k), 1.7, 62, 54), el('span', '', a.nombre), el('small')); L('armas').append(b); b.onclick = () => { const j = yoEn(); if (!j) return; if (!j.armas[k]) { mandar({ k: 'arma', arma: k }); decir(`${a.nombre}: ${a.nota.toLowerCase()}`); } partida.arma = k; panel(true); if (a.cielo) partida.todo = true; if (j.armas[k]) decir(a.mueve ? 'Toca el lugar a donde quieres ir. Después todavía puedes disparar' : a.cielo ? 'Toca el punto donde caerá' : a.deja ? 'Toca para dejarla a tus pies y aléjate: truena a los 6 segundos' : a.corre ? 'Toca hacia el lado al que debe correr: embiste durante 6 segundos y al final truena' : a.cerca ? 'Acércate a un rival y toca hacia él' : a.recto ? 'Toca hacia donde quieras disparar' : `${a.nota}. Mantén presionado para cargar y suelta`); }; return { b, k }; });
   const mejorar = $('[data-a="mejorar"]'); mejorar.onclick = () => mandar({ k: 'mejora', arma: partida.arma });
   $('[data-a="todo"]').onclick = () => { partida.todo = !partida.todo; panel(true); }; $('[data-a="pasar"]').onclick = () => { if (puedoTirar()) mandar({ k: 'pasa' }); };
   let huella = '';
