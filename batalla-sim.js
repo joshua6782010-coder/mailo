@@ -41,44 +41,83 @@ export const directa = W => !!(W.cerca || W.recto || W.cielo || W.deja || W.corr
 export const MEJORA = [0, 2, 3]; // costo de subir a nivel 2 y 3
 const N_GOLPE = [1, 1.25, 1.55], N_AREA = [1, 1.12, 1.25];
 
-/* reparto al azar: 2 → 1:1, 3 → 2:1, 4 → 2:2 */
-export const sortear = (uids, azar = Math.random) => {
+/* reparto al azar: 2 → 1:1, 3 → 2:1, 4 → 2:2; con «solos», cada quien es su propio equipo */
+export const sortear = (uids, solos = false, azar = Math.random) => {
   const m = [...uids]; for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; }
+  if (solos) return Object.fromEntries(m.map((u, i) => [u, i]));
   const primero = azar() < .5 ? 0 : 1, corte = Math.ceil(m.length / 2);
   return Object.fromEntries(m.map((u, i) => [u, i < corte ? primero : 1 - primero]));
 };
 const azar = s => { let t = s.r = (s.r + 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const tope = (v, a, b) => v < a ? a : v > b ? b : v, tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-/* ---------- terreno: colinas según la semilla + muro; los cráteres se restan ---------- */
-const mapas = new Map();
-export const terreno = semilla => {
-  if (mapas.has(semilla)) return mapas.get(semilla); const s = { r: semilla ^ 0x51ED }, n = ANCHO / 4 + 1, h = new Array(n).fill(205);
-  for (const [cada, alto] of [[75, 190], [31, 85], [12, 22]]) { const p = Array.from({ length: Math.ceil(n / cada) + 2 }, () => azar(s) - .5); for (let i = 0; i < n; i++) { const k = Math.floor(i / cada), t = i / cada - k; h[i] += (p[k] + (p[k + 1] - p[k]) * t * t * (3 - 2 * t)) * alto; } }
-  for (let i = 0; i < n; i++) { const b = Math.min(i, n - 1 - i) / 22; h[i] = Math.max(100, h[i]); if (b < 1) h[i] = -30 + (h[i] + 30) * b * (2 - b); } // orillas que caen al agua
-  const m = n >> 1; let max = 0; for (let i = m - 12; i <= m + 12; i++) max = Math.max(max, h[i]); const T = { h, muro: max + 175 }; mapas.set(semilla, T); if (mapas.size > 6) mapas.delete(mapas.keys().next().value); return T;
+/* ---------- escenarios: aquí solo lo que cambia el juego (forma, gravedad, viento); los colores están en batalla-3d.js ----------
+   liso: qué tanto se suavizan las colinas; forma: silueta dentro de la zona de cada equipo (igual para todos) */
+export const MAPAS = [
+  { nombre: 'Isla de jengibre',    nota: 'La clásica',                       caida: '¡Al agua!' },
+  { nombre: 'Polo Norte',          nota: 'Terreno plano y viento fuerte',    caida: '¡Al hielo!',        liso: .4, viento: 1.6 },
+  { nombre: 'Volcán navideño',     nota: 'Un cerro por equipo y mar de lava', caida: '¡A la lava!',      liso: .7, forma: 'cerro' },
+  { nombre: 'Luna de queso',       nota: 'Poca gravedad: todo vuela más',    caida: '¡A la leche!',      liso: .5, forma: 'crateres', g: .62 },
+  { nombre: 'Desierto de canela',  nota: 'Dunas grandes',                    caida: '¡Al oasis!',        liso: 1, forma: 'dunas' },
+  { nombre: 'Bosque encantado',    nota: 'Lomas y valles de noche',          caida: '¡Al pantano!',      liso: 1.15 },
+  { nombre: 'Azoteas de la ciudad', nota: 'Edificios con escalones',         caida: '¡Al canal!',        liso: .9, forma: 'escalones' },
+  { nombre: 'Fábrica de juguetes', nota: 'Bloques grandes para trepar',      caida: '¡A la pintura!',    liso: 1.3, forma: 'escalones' },
+  { nombre: 'Playa tropical',      nota: 'Arena baja: cuidado con el mar',   caida: '¡Al mar!',          liso: .45, base: 165 },
+  { nombre: 'Valle de chocolate',  nota: 'Hondo en medio, alto en el muro',  caida: '¡Al chocolate!',    liso: .6, forma: 'valle' },
+  { nombre: 'Fondo del mar',       nota: 'Bajo el agua se cae despacio',     caida: '¡Al abismo!',       liso: .9, g: .78, viento: .5 }
+];
+export const zona = (lados, e) => [e ? ANCHO * e / lados + 60 : 100, e < lados - 1 ? ANCHO * (e + 1) / lados - 60 : ANCHO - 100]; // de dónde a dónde coloca sus figuras cada equipo
+
+/* ---------- terreno: colinas según la semilla + un muro entre cada equipo; los cráteres se restan ---------- */
+const mapas = []; let T0 = null;
+export const terreno = s => { // s: { semilla, mapa, lados }
+  const igual = q => q && q.semilla === s.semilla && q.mapa === s.mapa && q.lados === s.lados; if (igual(T0)) return T0; const ya = mapas.find(igual); if (ya) return T0 = ya;
+  const M = MAPAS[s.mapa] || MAPAS[0], L = M.liso || 1, r = { r: s.semilla ^ 0x51ED }, n = ANCHO / 4 + 1, h = new Array(n).fill(M.base || 205);
+  for (const [cada, alto] of [[75, 190], [31, 85], [12, 22]]) { const p = Array.from({ length: Math.ceil(n / cada) + 2 }, () => azar(r) - .5); for (let i = 0; i < n; i++) { const k = Math.floor(i / cada), t = i / cada - k; h[i] += (p[k] + (p[k + 1] - p[k]) * t * t * (3 - 2 * t)) * alto * L; } }
+  if (M.forma === 'crateres') for (let c = 0; c < 9; c++) { const x = (c + .2 + azar(r) * .6) * n / 9, R = 12 + azar(r) * 13, hondo = 34 + azar(r) * 34; for (let i = 0; i < n; i++) { const d = (i - x) / R, q = d * d; if (q < 1) h[i] -= hondo * (1 - q); else if (q < 2) h[i] += 9 * (2 - q); } }
+  else if (M.forma && M.forma !== 'escalones') for (let i = 0; i < n; i++) { // d va de 0 a 1 dentro de cada zona, en espejo: todos tienen el mismo relieve
+    const v = i / (n - 1) * s.lados, z = Math.min(s.lados - 1, Math.floor(v)), d = z % 2 ? 1 - v + z : v - z, a = d - .5;
+    if (M.forma === 'cerro') { const q = 1 - a * a * 9; if (q > 0) h[i] += 115 * q * q; } else if (M.forma === 'valle') h[i] += a * a * 4 * 125 - 45; else { const q = d * 3 - Math.floor(d * 3); h[i] += 62 * (q < .68 ? q / .68 * (q / .68) : (1 - q) / .32) - 24; }
+  }
+  if (M.forma === 'escalones') { const w = 22; let antes = null; for (let c = 0; c * w < n; c++) { let q = Math.round(h[Math.min(n - 1, c * w + 11)] / 30); if (antes !== null) q = tope(q, antes - 1, antes + 1); antes = q; for (let i = c * w; i < Math.min(n, c * w + w); i++) h[i] = q * 30; } }
+  for (let i = 0; i < n; i++) { const b = Math.min(i, n - 1 - i) / 22; h[i] = tope(h[i], 100, 350); if (b < 1) h[i] = -30 + (h[i] + 30) * b * (2 - b); } // orillas que caen al agua
+  const muros = []; for (let k = 1; k < s.lados; k++) { const x = ANCHO * k / s.lados, m = Math.round(x / 4); let max = 0; for (let i = m - 12; i <= m + 12; i++) max = Math.max(max, h[i]); muros.push([x, max + (s.lados > 2 ? 120 : 175)]); }
+  T0 = { semilla: s.semilla, mapa: s.mapa, lados: s.lados, h, muros, muro: Math.max(...muros.map(m => m[1])) }; mapas.push(T0); if (mapas.length > 6) mapas.shift(); return T0;
 };
 export const suelo = (T, x) => { const k = tope(x, 0, ANCHO - .01) / 4, i = Math.floor(k); return T.h[i] + (T.h[i + 1] - T.h[i]) * (k - i); };
+const muroDe = (s, x) => { let b = MURO, d = 1e9; for (const m of terreno(s).muros) { const q = Math.abs(m[0] - x); if (q < d) { d = q; b = m[0]; } } return b; }; // el muro más cercano
+const enMuro = (s, x) => Math.abs(muroDe(s, x) - x) < 45;
 const solido = (s, x, y) => {
-  if (x < 0 || x >= ANCHO) return false; const T = terreno(s.semilla);
-  if (!(y <= suelo(T, x) || (x > MURO - GRUESO && x < MURO + GRUESO && y <= T.muro))) return false;
+  if (x < 0 || x >= ANCHO) return false; const T = terreno(s);
+  if (y > suelo(T, x)) { let m = false; for (const q of T.muros) if (x > q[0] - GRUESO && x < q[0] + GRUESO && y <= q[1]) { m = true; break; } if (!m) return false; }
   for (const c of s.hoyos) { const a = x - c[0], b = y - c[1]; if (a * a + b * b < c[2] * c[2]) return false; } return true;
 };
 
-export const nuevo = (semilla, equipos, santos = []) => { // santos: todas las armas desde el inicio, suben de nivel solas en cada turno y granada santa infinita
-  const uids = Object.keys(equipos).sort(), cuantos = [0, 0]; uids.forEach(u => cuantos[equipos[u]]++); const solo = e => cuantos[e] < cuantos[1 - e];
+/* ---------- ruleta: en cada turno la suerte elige el arma ---------- */
+export const GIRO = 2; // copos por girar otra vez
+export const RULETA = Object.keys(ARMAS).filter(k => k !== 'chimenea'), PESO = { baston: 1, santa: 1, estrella: 2, mega: 2, napalm: 2 };
+const girar = (s, fx) => {
+  const A = s.act, ks = RULETA.filter(k => k !== A.arma); let q = azar(s) * ks.reduce((a, k) => a + (PESO[k] || 3), 0); A.arma = ks[ks.length - 1]; for (const k of ks) { q -= PESO[k] || 3; if (q < 0) { A.arma = k; break; } }
+  const n = azar(s); A.nivel = n < .55 ? 1 : n < .85 ? 2 : 3; A.giros = (A.giros || 0) + 1; fx.push({ k: 'ruleta', j: A.j, arma: A.arma });
+};
+export const nivelDe = (s, j, k) => s.ruleta ? s.act && s.jug[s.act.j] === j && s.act.arma === k ? s.act.nivel : j.santo && k === 'santa' ? 3 : 0 : j.armas[k]; // con qué nivel dispara ahora mismo
+
+export const nuevo = (semilla, equipos, santos = [], juego = {}) => { // santos: todas las armas desde el inicio, suben de nivel solas en cada turno y granada santa infinita
+  const uids = Object.keys(equipos).sort(), lados = Math.max(2, ...uids.map(u => equipos[u] + 1)), cuantos = new Array(lados).fill(0); uids.forEach(u => cuantos[equipos[u]]++); const solo = e => cuantos[e] < Math.max(...cuantos), M = MAPAS[juego.mapa] || MAPAS[0];
   return {
-    semilla: semilla | 0, t: 0, r: semilla | 0, n: 0, fase: 'prepara', hasta: PREPARA, turno: 0, eq: 0, rot: [-1, -1], act: null, viento: 0, agua: 45, fin: null, hoyos: [], figs: [], tiros: [], tumbas: [], torres: [], vidas: [],
+    semilla: semilla | 0, mapa: MAPAS.indexOf(M), lados, ruleta: !!juego.ruleta, g: G * (M.g || 1), t: 0, r: semilla | 0, n: 0, fase: 'prepara', hasta: PREPARA, turno: 0, eq: 0, rot: new Array(lados).fill(-1), act: null, viento: 0, agua: 45, fin: null, hoyos: [], figs: [], tiros: [], tumbas: [], torres: [], vidas: [],
     jug: uids.map(u => ({ u, eq: equipos[u], quedan: FIGURAS, copos: solo(equipos[u]) ? 3 : 2, bajas: 0, ult: 0, turnos: 0, flojo: 0, armas: Object.fromEntries(Object.keys(ARMAS).map(k => [k, ARMAS[k].costo && !santos.includes(u) ? 0 : 1])), usos: {}, santo: santos.includes(u) }))
   };
 };
-const colocar = (s, i, tipo, x, fx) => { const j = s.jug[i], T = terreno(s.semilla); x = j.eq ? tope(x, MURO + 60, ANCHO - 100) : tope(x, 100, MURO - 60); const y = suelo(T, x), hp = TIPOS[tipo].hp; j.quedan--; s.figs.push({ id: ++s.n, j: i, eq: j.eq, tipo, x, y, px: x, py: y, vx: 0, vy: 0, dir: j.eq ? -1 : 1, hp, max: hp, quieta: true, golpe: -99 }); fx.push({ k: 'nace', x, y }); };
+export const MEDIO = { 3: 1.9, 4: 1.6 }; // quien queda en medio recibe tiros de los dos lados: sus figuras aguantan más
+const colocar = (s, i, tipo, x, fx) => { const j = s.jug[i], T = terreno(s), [a, b] = zona(s.lados, j.eq); x = tope(x, a, b); const y = suelo(T, x), hp = Math.round(TIPOS[tipo].hp * (j.eq && j.eq < s.lados - 1 ? MEDIO[s.lados] : 1)); j.quedan--; s.figs.push({ id: ++s.n, j: i, eq: j.eq, tipo, x, y, px: x, py: y, vx: 0, vy: 0, dir: x > MURO ? -1 : 1, hp, max: hp, quieta: true, golpe: -99 }); fx.push({ k: 'nace', x, y }); };
 export const activa = s => s.act && s.figs.find(f => f.id === s.act.f);
-export const lista = (j, k) => j.armas[k] > 0 && !(j.usos[k] > j.turnos); // creada y sin espera
+export const lista = (s, j, k) => s.ruleta ? nivelDe(s, j, k) > 0 : j.armas[k] > 0 && !(j.usos[k] > j.turnos); // creada y sin espera; en ruleta, la que tocó
 
 const aplicar = (s, e, fx) => {
   const i = s.jug.findIndex(j => j.u === e.de); if (i < 0 || s.fin) return; const j = s.jug[i];
   if (e.k === 'crear') { if (s.fase === 'prepara' && tiene(TIPOS, e.tipo) && j.quedan > 0) colocar(s, i, e.tipo, e.x, fx); return; }
+  if (s.ruleta && (e.k === 'arma' || e.k === 'mejora')) return;
   if (e.k === 'arma') { if (tiene(ARMAS, e.arma) && !j.armas[e.arma] && j.copos >= ARMAS[e.arma].costo) { j.copos -= ARMAS[e.arma].costo; j.armas[e.arma] = 1; fx.push({ k: 'arma', j: i, arma: e.arma }); } return; }
   if (e.k === 'mejora') { const n = tiene(ARMAS, e.arma) ? j.armas[e.arma] : 0; if (n > 0 && n < 3 && j.copos >= MEJORA[n]) { j.copos -= MEJORA[n]; j.armas[e.arma]++; fx.push({ k: 'arma', j: i, arma: e.arma }); } return; }
   // lo demás, solo en tu turno
@@ -88,14 +127,15 @@ const aplicar = (s, e, fx) => {
   else if (s.fase !== 'turno') return;
   else if (e.k === 'elige') { const o = s.figs.find(o => o.id === e.id && o.j === i); if (o && !A.movio) A.f = o.id; }
   else if (e.k === 'pasa') terminarTurno(s);
-  else if (e.k === 'fuego' && tiene(ARMAS, e.arma) && lista(j, e.arma)) {
-    const W = ARMAS[e.arma], n = j.armas[e.arma] - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t, ataque: s.t, mitad: W.mitad ? W.mitad + n * .1 : 0, fija: W.fija || 0, total: e.arma === 'santa' && j.santo };
+  else if (e.k === 'gira') { if (s.ruleta && j.copos >= GIRO) { j.copos -= GIRO; s.hasta += 3 * TPS; girar(s, fx); } }
+  else if (e.k === 'fuego' && tiene(ARMAS, e.arma) && lista(s, j, e.arma)) {
+    const W = ARMAS[e.arma], n = nivelDe(s, j, e.arma) - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t, ataque: s.t, mitad: W.mitad ? W.mitad + n * .1 : 0, fija: W.fija || 0, total: e.arma === 'santa' && j.santo };
     let vx = e.x / 100, vy = e.y / 100; const v = Math.sqrt(vx * vx + vy * vy); if (v > FUERZA) { vx *= FUERZA / v; vy *= FUERZA / v; } if (!W.cielo && vx) f.dir = vx < 0 ? -1 : 1;
     if (W.mueve) { // cambia de lugar sin gastar el tiro
       const x = tope(e.x, 20, ANCHO - 20); let y = ALTO; while (y > s.agua && !solido(s, x, y - 1)) y--; if (y <= s.agua + 4) return;
       fx.push({ k: 'humo', x: f.x, y: f.y }, { k: 'humo', x, y }); f.x = f.px = x; f.y = f.py = y; f.vx = f.vy = 0; f.quieta = true; A.anda = 0; A.movio = true; j.usos[e.arma] = j.turnos + W.espera; return;
     }
-    if (W.espera && !base.total) j.usos[e.arma] = j.turnos + W.espera; A.anda = 0; A.retira = s.t + RETIRADA; s.fase = 'vuela'; j.flojo = 0;
+    if (W.espera && !base.total && !s.ruleta) j.usos[e.arma] = j.turnos + W.espera; A.anda = 0; A.retira = s.t + RETIRADA; s.fase = 'vuela'; j.flojo = 0;
     if (W.cielo) { const x = tope(e.x, 30, ANCHO - 30); const m = (W.cielo - 1) / 2; for (let k = -m; k <= m; k++) s.tiros.push({ ...base, x: x + k * 34, y: ALTO + 60 + (k + m) * 26, vx: 0, vy: -7 }); if (e.arma === 'trineo') fx.push({ k: 'trineo', x }); }
     else if (W.deja) s.tiros.push({ ...base, x: f.x + f.dir * 8, y: f.y + 6, vx: 0, vy: 0, mecha: W.mecha });
     else if (W.corre) s.tiros.push({ ...base, x: f.x, y: f.y + 1, vx: 0, vy: 3, dir: f.dir, mecha: W.mecha });
@@ -128,35 +168,36 @@ const terminarTurno = s => { if (s.act) s.act.anda = 0; s.fase = 'pausa'; s.hast
 /* ---------- torretas ---------- */
 const soltarTorre = (s, fx) => { // cae junto a una figura de alguien al azar
   let js = s.jug.map((j, i) => i).filter(i => s.figs.some(f => f.j === i) && s.torres.filter(t => t.j === i).length < TORRE.max); if (!js.length) return;
-  const e = azar(s) < .5 ? 0 : 1, suyos = js.filter(i => s.jug[i].eq === e); if (suyos.length) js = suyos; // misma suerte para los dos equipos, aunque sean 2 contra 1
+  const e = Math.floor(azar(s) * s.lados), suyos = js.filter(i => s.jug[i].eq === e); if (suyos.length) js = suyos; // misma suerte para todos los equipos, aunque sean 2 contra 1
   const i = js[Math.floor(azar(s) * js.length)], fs = s.figs.filter(f => f.j === i), f = fs[Math.floor(azar(s) * fs.length)], l = azar(s) < .5 ? 1 : -1;
   for (const d of [42 * l, -42 * l, 70 * l, -70 * l, 0]) {
-    const x = Math.round(f.x + d); if (x < 50 || x > ANCHO - 50 || Math.abs(x - MURO) < 45 || s.torres.some(t => Math.abs(t.x - x) < 34)) continue; let y = ALTO; while (y > s.agua && !solido(s, x, y)) y -= 2; if (y < s.agua + 20) continue;
-    s.torres.push({ id: ++s.n, j: i, eq: f.eq, x, px: x, y: ALTO + 60, py: ALTO + 60, vy: -6, hp: TORRE.hp, aire: true, firme: false, dir: f.eq ? -1 : 1 }); fx.push({ k: 'premio', j: i, x }); return;
+    const x = Math.round(f.x + d); if (x < 50 || x > ANCHO - 50 || enMuro(s, x) || s.torres.some(t => Math.abs(t.x - x) < 34)) continue; let y = ALTO; while (y > s.agua && !solido(s, x, y)) y -= 2; if (y < s.agua + 20) continue;
+    s.torres.push({ id: ++s.n, j: i, eq: f.eq, x, px: x, y: ALTO + 60, py: ALTO + 60, vy: -6, hp: TORRE.hp, aire: true, firme: false, dir: x > MURO ? -1 : 1 }); fx.push({ k: 'premio', j: i, x }); return;
   }
 };
 const caer = (s, t) => { // baja en paracaídas o cae si le quitan el piso; devuelve true al aterrizar por primera vez
-  t.px = t.x; t.py = t.y; t.firme = false; if (!t.aire) t.vy -= G;
+  t.px = t.x; t.py = t.y; t.firme = false; if (!t.aire) t.vy -= s.g;
   for (let k = 0; k < Math.max(1, Math.ceil(-t.vy)); k++) { if (solido(s, t.x, t.y - 1)) { t.firme = true; break; } t.y--; if (t.y < s.agua - 10) break; }
   if (t.firme) { t.vy = 0; if (t.aire) { t.aire = false; return true; } } return false;
 };
-const camina = (s, t) => { // va hacia el muro: sube cráteres y se detiene antes de caer al agua o de chocar con otra torreta suya
-  const d = t.x < MURO ? 1 : -1; if (Math.abs(t.x - MURO) < TORRE.muro || s.torres.some(o => o !== t && o.eq === t.eq && (o.x - t.x) * d > 0 && (o.x - t.x) * d < 34)) return false;
-  const x = t.x + d * TORRE.paso; let y = t.y + 8; if (solido(s, x + d * 6, y) || solido(s, x, y)) { if (solido(s, t.x, t.y + 32)) return false; t.y += 1.6; return true; }
+const camina = (s, t) => { if (t.terca > 90) return false; // si no logra subir, se queda donde está
+  // va hacia el muro: sube cráteres y se detiene antes de caer al agua o de chocar con otra torreta suya
+  const meta = muroDe(s, t.x), d = t.x < meta ? 1 : -1; if (Math.abs(t.x - meta) < TORRE.muro || s.torres.some(o => o !== t && o.eq === t.eq && (o.x - t.x) * d > 0 && (o.x - t.x) * d < 34)) return false;
+  const x = t.x + d * TORRE.paso; let y = t.y + 8; if (solido(s, x + d * 6, y) || solido(s, x, y)) { if (solido(s, t.x, t.y + 32)) return false; t.terca = (t.terca || 0) + 1; t.y += 1.6; return true; }
   while (y > t.y - 8 && !solido(s, x, y - 1)) y--; if (!solido(s, x, y - 1)) { let q = y; while (q > s.agua + 12 && !solido(s, x, q)) q -= 4; if (q <= s.agua + 12) return false; }
-  t.x = x; t.y = y; t.dir = d; return true;
+  t.x = x; t.y = y; t.dir = d; if ((x - (t.lejos ?? x - d)) * d > .5) { t.lejos = x; t.terca = 0; } return true;
 };
 const moverTorres = (s, fx) => {
   for (const t of s.torres) {
-    const cerca = !t.aire && t.firme && camina(s, t); if (cerca) { t.px = t.x - (t.x < MURO ? 1 : -1) * TORRE.paso; t.py = t.y; if (!solido(s, t.x, t.y - 1) && !solido(s, t.x + (t.x < MURO ? 8 : -8), t.y + 6)) t.firme = false; t.anda = s.t; continue; }
+    const cerca = !t.aire && t.firme && camina(s, t); if (cerca) { const d = t.x < muroDe(s, t.x) ? 1 : -1; t.px = t.x - d * TORRE.paso; t.py = t.y; if (!solido(s, t.x, t.y - 1) && !solido(s, t.x + d * 8, t.y + 6)) t.firme = false; t.anda = s.t; continue; }
     if (caer(s, t)) fx.push({ k: 'torre', x: t.x, y: t.y }); if (!t.firme && t.y < s.agua - 10) { t.hp = 0; fx.push({ k: 'chapuzon', x: t.x, y: s.agua }); }
   }
   s.torres = s.torres.filter(t => t.hp > 0);
 };
 /* ---------- corazones: curan a quien los toque ---------- */
-const soltarVida = (s, fx) => { // cerca de una figura; los dos equipos tienen la misma suerte
-  if (s.vidas.length >= VIDA.max) return; const e = azar(s) < .5 ? 0 : 1, fs = s.figs.filter(f => f.eq === e); if (!fs.length) return; const f = fs[Math.floor(azar(s) * fs.length)], l = azar(s) < .5 ? 1 : -1, d = 50 + azar(s) * 90;
-  for (const q of [d * l, -d * l, 40 * l, -40 * l]) { const x = Math.round(f.x + q); if (x < 50 || x > ANCHO - 50 || Math.abs(x - MURO) < 45) continue; let y = ALTO; while (y > s.agua && !solido(s, x, y)) y -= 2; if (y < s.agua + 20) continue; s.vidas.push({ id: ++s.n, x, px: x, y: ALTO + 40, py: ALTO + 40, vy: -6, aire: true, firme: false }); fx.push({ k: 'vida', x }); return; }
+const soltarVida = (s, fx) => { // cerca de una figura; todos los equipos tienen la misma suerte
+  if (s.vidas.length >= VIDA.max) return; const e = Math.floor(azar(s) * s.lados), fs = s.figs.filter(f => f.eq === e); if (!fs.length) return; const f = fs[Math.floor(azar(s) * fs.length)], l = azar(s) < .5 ? 1 : -1, d = 50 + azar(s) * 90;
+  for (const q of [d * l, -d * l, 40 * l, -40 * l]) { const x = Math.round(f.x + q); if (x < 50 || x > ANCHO - 50 || enMuro(s, x)) continue; let y = ALTO; while (y > s.agua && !solido(s, x, y)) y -= 2; if (y < s.agua + 20) continue; s.vidas.push({ id: ++s.n, x, px: x, y: ALTO + 40, py: ALTO + 40, vy: -6, aire: true, firme: false }); fx.push({ k: 'vida', x }); return; }
 };
 const moverVidas = (s, fx) => {
   for (const v of [...s.vidas]) {
@@ -166,7 +207,7 @@ const moverVidas = (s, fx) => {
 };
 const llega = (s, t, y, vx, vy) => { // recorre el tiro antes de hacerlo: ¿toca a un rival sin chocar con el muro o el terreno?
   let x = t.x; for (let q = 0; q < 170; q++) {
-    vy -= G; const n = Math.max(1, Math.ceil(Math.sqrt(vx * vx + vy * vy) / 4));
+    vy -= s.g; const n = Math.max(1, Math.ceil(Math.sqrt(vx * vx + vy * vy) / 4));
     for (let k = 0; k < n; k++) { x += vx / n; y += vy / n; for (const f of s.figs) if (f.eq !== t.eq) { const a = f.x - x, b = f.y + 16 - y; if (a * a + b * b < 300) return true; } if (solido(s, x, y)) return false; }
     if (y < s.agua) return false;
   } return false;
@@ -174,18 +215,18 @@ const llega = (s, t, y, vx, vy) => { // recorre el tiro antes de hacerlo: ¿toca
 const disparanTorres = (s, fx) => { // un tiro por torreta, siempre contra el equipo contrario: el rival más cercano al que sí le llegue
   let n = 0; for (const t of s.torres) {
     if (t.j !== s.act.j) continue; const rivales = s.figs.filter(f => f.eq !== t.eq).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x) || a.id - b.id); if (!rivales.length) continue;
-    const y = t.y + 32, tiro = (m, N) => [(m.x - t.x) / N, (m.y + 16 - y) / N + G * (N + 1) / 2]; let v = null, blanco = rivales[0];
+    const y = t.y + 32, tiro = (m, N) => [(m.x - t.x) / N, (m.y + 16 - y) / N + s.g * (N + 1) / 2]; let v = null, blanco = rivales[0];
     buscar: for (const m of rivales.slice(0, 8)) for (const N of [50, 65, 85, 110]) { const c = tiro(m, N); if (llega(s, t, y, c[0], c[1])) { v = c; blanco = m; break buscar; } } v ||= tiro(blanco, 85);
     const golpe = ARMAS.torreta.golpe * (.8 + azar(s) * .4), p = { j: t.j, f: 0, arma: 'torreta', golpe, area: ARMAS.torreta.area, empuje: ARMAS.torreta.empuje, nace: s.t, ataque: s.t, mitad: 0, total: false, x: t.x, y, px: t.x, py: y, vx: v[0], vy: v[1], mecha: 0 };
     t.dir = blanco.x < t.x ? -1 : 1; s.tiros.push(p); fx.push({ k: 'tiro', x: t.x, y }); n++;
   } return n;
 };
 const siguiente = (s, fx) => {
-  const hay = [0, 1].map(e => s.figs.some(f => f.eq === e)); if (!hay[0] || !hay[1]) { s.fin = { gana: hay[0] ? 0 : hay[1] ? 1 : -1 }; s.act = null; fx.push({ k: 'fin' }); return; }
-  s.eq = s.turno ? 1 - s.eq : azar(s) < .5 ? 0 : 1; s.turno++; const js = s.jug.map((j, i) => i).filter(i => s.jug[i].eq === s.eq && s.figs.some(f => f.j === i));
+  const hay = Array.from({ length: s.lados }, (_, e) => s.figs.some(f => f.eq === e)), vivos = hay.filter(Boolean).length; if (vivos < 2) { s.fin = { gana: hay.indexOf(true) }; s.act = null; fx.push({ k: 'fin' }); return; }
+  if (!s.turno) s.eq = Math.floor(azar(s) * s.lados); else do s.eq = (s.eq + 1) % s.lados; while (!hay[s.eq]); s.turno++; const js = s.jug.map((j, i) => i).filter(i => s.jug[i].eq === s.eq && s.figs.some(f => f.j === i));
   let i = js.find(i => i > s.rot[s.eq]); if (i === undefined) i = js[0]; s.rot[s.eq] = i; const j = s.jug[i], fs = s.figs.filter(f => f.j === i), f = fs.find(f => f.id > j.ult) || fs[0]; j.ult = f.id; if (j.turnos++) { j.copos++; if (j.santo) for (const k in j.armas) j.armas[k] = Math.min(3, j.armas[k] + 1); }
-  s.act = { j: i, f: f.id, anda: 0, movio: false, hizo: false, retira: 0 }; s.fase = 'turno'; s.hasta = s.t + (j.flojo > 1 ? 6 * TPS : TURNO); s.viento = Math.round((azar(s) * 2 - 1) * 100) / 100;
-  if (s.turno > SUBITA * s.jug.length) { s.agua += 9; for (const f of s.figs) f.quieta = false; fx.push({ k: 'sube' }); } fx.push({ k: 'turno', j: i }); if (s.turno % TORRE.cada === 3) soltarTorre(s, fx); if (s.turno % VIDA.cada === 2) soltarVida(s, fx);
+  s.act = { j: i, f: f.id, anda: 0, movio: false, hizo: false, retira: 0 }; s.fase = 'turno'; s.hasta = s.t + (j.flojo > 1 ? 6 * TPS : TURNO); s.viento = Math.round((azar(s) * 2 - 1) * 100 * (MAPAS[s.mapa].viento || 1)) / 100;
+  if (s.turno > SUBITA * s.jug.length) { s.agua += 9; for (const f of s.figs) f.quieta = false; fx.push({ k: 'sube' }); } fx.push({ k: 'turno', j: i }); if (s.ruleta) { if (j.flojo < 2) s.hasta += 3 * TPS; girar(s, fx); } if (s.turno % TORRE.cada === 3) soltarTorre(s, fx); if (s.turno % VIDA.cada === 2) soltarVida(s, fx);
 };
 
 /* ---------- movimiento ---------- */
@@ -197,7 +238,7 @@ const mover = (s, f, fx) => {
       const x = f.x + A.anda * TIPOS[f.tipo].paso; let y = f.y + 7; if (libre(s, x, y)) { while (y > f.y - 9 && !solido(s, x, y - 1)) y--; f.x = x; f.y = y; if (!solido(s, x, y - 1)) { f.quieta = false; f.vx = A.anda * 1.5; f.vy = 0; } }
     }
   } else {
-    f.vy -= G * 1.15; const n = Math.max(1, Math.ceil(Math.max(Math.abs(f.vx), Math.abs(f.vy)) / 3));
+    f.vy -= s.g * 1.15; const n = Math.max(1, Math.ceil(Math.max(Math.abs(f.vx), Math.abs(f.vy)) / 3));
     for (let k = 0; k < n; k++) {
       const x = f.x + f.vx / n; if (solido(s, x, f.y + 8) || solido(s, x, f.y + 22)) f.vx *= -.35; else f.x = x;
       const y = f.y + f.vy / n; if (f.vy > 0 && solido(s, f.x, y + 30)) { f.vy = 0; break; }
@@ -216,7 +257,7 @@ const volar = (s, p, fx) => { // devuelve true mientras siga en el aire
   if (W.corre) { // el reno: camina, brinca las paredes y si no puede, da la vuelta
     const toca = s.figs.filter(f => { const a = f.x - p.x, b = f.y - p.y; return f.eq !== s.jug[p.j].eq && a * a + b * b < 900; }), edad = s.t - p.nace;
     if (edad % 8 === 0) { const g = W.embiste * p.golpe / W.golpe; for (const f of toca) herir(s, f, g, fx); for (const t of s.torres) if (t.eq !== s.jug[p.j].eq && Math.abs(t.x - p.x) < 28 && Math.abs(t.y - p.y) < 34) { t.hp -= Math.round(g); if (t.hp <= 0) fx.push({ k: 'rota', x: t.x, y: t.y }); } s.torres = s.torres.filter(t => t.hp > 0); }
-    p.vy -= G; if (p.vy <= 0 && solido(s, p.x, p.y - 1.5)) {
+    p.vy -= s.g; if (p.vy <= 0 && solido(s, p.x, p.y - 1.5)) {
       p.vy = 0; const x = p.x + p.dir * (toca.length ? 1.5 : 3.4); // va más lento mientras embiste
       let q = p.y + 8; while (q > s.agua + 8 && !solido(s, x, q)) q -= 3; if (q <= s.agua + 8) { p.dir = -p.dir; p.salto = false; return edad < p.mecha || (p.y += 9, estalla(s, p, fx), false); } // no se tira al agua: da la vuelta
       let y = p.y + 10; if (!solido(s, x, y) && !solido(s, x, y + 12)) { while (y > p.y - 10 && !solido(s, x, y - 1)) y--; p.x = x; p.y = y; p.salto = false; } else if (p.salto) { p.dir = -p.dir; p.salto = false; } else { p.vy = 8.5; p.salto = true; }
@@ -225,10 +266,10 @@ const volar = (s, p, fx) => { // devuelve true mientras siga en el aire
     if (edad >= p.mecha) { p.y += 9; estalla(s, p, fx); return false; } return true;
   }
   if (p.fuego) { // llama: cae, se queda y quema a quien esté cerca
-    p.vy -= G; const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 3)); for (let k = 0; k < n; k++) { const x = p.x + p.vx / n, y = p.y + p.vy / n; if (solido(s, x, y)) { p.vx = 0; p.vy = 0; break; } p.x = x; p.y = y; } if (p.y < s.agua || s.t - p.nace > W.quema) return false;
+    p.vy -= s.g; const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 3)); for (let k = 0; k < n; k++) { const x = p.x + p.vx / n, y = p.y + p.vy / n; if (solido(s, x, y)) { p.vx = 0; p.vy = 0; break; } p.x = x; p.y = y; } if (p.y < s.agua || s.t - p.nace > W.quema) return false;
     if ((s.t - p.nace) % 14 === 7) for (const f of [...s.figs]) { const a = f.x - p.x, b = f.y + 8 - p.y; if (a * a + b * b < 560) { f.vx = a < 0 ? -1.8 : 1.8; f.vy = 3.4; f.quieta = false; f.salto = false; alcanzado(s, f, p, 3 * p.golpe / 16, fx); } } return true;
   }
-  if (!W.recto) { p.vy -= G; if (!W.mecha && !W.cielo && !W.auto && !p.hijo) p.vx += s.viento * .085; } const v = Math.sqrt(p.vx * p.vx + p.vy * p.vy), n = Math.max(1, Math.ceil(v / 4));
+  if (!W.recto) { p.vy -= s.g; if (!W.mecha && !W.cielo && !W.auto && !p.hijo) p.vx += s.viento * .085; } const v = Math.sqrt(p.vx * p.vx + p.vy * p.vy), n = Math.max(1, Math.ceil(v / 4));
   for (let k = 0; k < n; k++) {
     const x = p.x + p.vx / n, y = p.y + p.vy / n;
     if (!p.mecha) { for (const f of s.figs) { if ((f.id === p.f && s.t - p.nace < 8) || (W.auto && f.eq === s.jug[p.j].eq)) continue; const a = f.x - x, b = f.y + 16 - y; if (a * a + b * b < 300) { p.x = x; p.y = y; estalla(s, p, fx); return false; } } }
@@ -248,7 +289,7 @@ export const paso = (s, jugadas, fx = []) => {
   s.t++; for (const e of jugadas) aplicar(s, e, fx); if (s.fin) return fx;
   if (s.fase === 'prepara') {
     if (s.t < PREPARA && s.jug.every(j => !j.quedan)) s.hasta = Math.min(s.hasta, s.t + TPS); if (s.t < s.hasta) return fx;
-    const ks = Object.keys(TIPOS); s.jug.forEach((j, i) => { while (j.quedan > 0) { const x = 130 + azar(s) * (MURO - 220); colocar(s, i, ks[Math.floor(azar(s) * 4)], j.eq ? ANCHO - x : x, fx); } }); siguiente(s, fx); return fx; // quien no alcanzó a colocar, las recibe al azar
+    const ks = Object.keys(TIPOS); s.jug.forEach((j, i) => { while (j.quedan > 0) { const [a, b] = zona(s.lados, j.eq), x = a + azar(s) * (b - a); colocar(s, i, ks[Math.floor(azar(s) * 4)], x, fx); } }); siguiente(s, fx); return fx; // quien no alcanzó a colocar, las recibe al azar
   }
   for (const f of s.figs) { f.px = f.x; f.py = f.y; } for (const p of s.tiros) { p.px = p.x; p.py = p.y; }
   for (const f of [...s.figs]) if (f.hp > 0) mover(s, f, fx);
@@ -259,14 +300,14 @@ export const paso = (s, jugadas, fx = []) => {
   if (s.fase === 'turno') { if (!activa(s)) s.fase = 'vuela'; else if (s.t >= s.hasta) { const j = s.jug[s.act.j]; j.flojo = s.act.hizo ? 0 : j.flojo + 1; terminarTurno(s); } }
   else if (s.fase === 'vuela') { if (calma && (s.t >= s.act.retira || !activa(s))) terminarTurno(s); }
   else if (s.fase === 'pausa' && s.t >= s.hasta && calma) { if (s.act && !s.act.torres) { s.act.torres = true; if (disparanTorres(s, fx)) { s.hasta = s.t + TPS / 2; return fx; } } siguiente(s, fx); }
-  if (!s.fin && s.t >= LIMITE) { const v = [0, 1].map(e => s.figs.reduce((a, f) => a + (f.eq === e ? f.hp : 0), 0)); s.fin = { gana: v[0] === v[1] ? -1 : v[0] > v[1] ? 0 : 1, tiempo: true }; fx.push({ k: 'fin' }); }
+  if (!s.fin && s.t >= LIMITE) { const v = Array.from({ length: s.lados }, (_, e) => s.figs.reduce((a, f) => a + (f.eq === e ? f.hp : 0), 0)), m = Math.max(...v); s.fin = { gana: v.filter(q => q === m).length > 1 ? -1 : v.indexOf(m), tiempo: true }; fx.push({ k: 'fin' }); }
   return fx;
 };
 
 /* Lleva la batalla al momento actual. Si una jugada llega tarde por la red,
    regresa a una copia guardada y vuelve a calcular con ella incluida. */
 export class Motor {
-  constructor(semilla, equipos, santos) { this.s = nuevo(semilla, equipos, santos); this.ev = new Map(); this.vistas = new Set(); this.fotos = [[0, structuredClone(this.s)]]; this.mostrado = 0; }
+  constructor(semilla, equipos, santos, juego) { this.s = nuevo(semilla, equipos, santos, juego); this.ev = new Map(); this.vistas = new Set(); this.fotos = [[0, structuredClone(this.s)]]; this.mostrado = 0; }
   agregar(e) {
     if (!e || typeof e.de !== 'string' || !Number.isInteger(e.t) || e.t < 1 || e.t > LIMITE + 400 || !Number.isInteger(e.n)) return;
     if (['x', 'y'].some(k => e[k] !== undefined && !Number.isFinite(e[k])) || (['crear', 'anda', 'fuego'].includes(e.k) && e.x === undefined) || (e.k === 'fuego' && e.y === undefined)) return;

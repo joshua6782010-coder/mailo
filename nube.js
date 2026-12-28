@@ -162,7 +162,8 @@ window.MailoNube.juego = {
   oirSala: (id, f) => onSnapshot(ref('salas', id), d => { const x = d.data({ serverTimestamps: 'none' }); f(x ? { ...x, inicio: ms(x.inicio) } : null); }, () => f(null)),
   entrar: id => updateDoc(ref('salas', id), 'dentro', arrayUnion(usuario.uid), new FieldPath('nombres', usuario.uid), yo().nombre),
   dejar: id => updateDoc(ref('salas', id), 'dentro', arrayRemove(usuario.uid)),
-  iniciar: (id, { ronda, semilla, equipos }) => updateDoc(ref('salas', id), { estado: 'jugando', ronda, semilla, equipos, inicio: serverTimestamp() }),
+  opciones: (id, opciones) => updateDoc(ref('salas', id), { opciones }),
+  iniciar: (id, { ronda, semilla, equipos, juego }) => updateDoc(ref('salas', id), { estado: 'jugando', ronda, semilla, equipos, juego, inicio: serverTimestamp() }),
   jugar: (id, r, e) => setDoc(doc(collection(db, 'salas', id, 'jugadas')), { ...e, r, de: usuario.uid }),
   oirJugadas: (id, r, f) => onSnapshot(query(collection(db, 'salas', id, 'jugadas'), where('r', '==', r)), q => q.docChanges().forEach(c => c.type === 'added' && f(c.doc.data())), () => { }),
   borrarSala: async id => { const js = (await getDocs(collection(db, 'salas', id, 'jugadas'))).docs; for (let i = 0; i < js.length; i += 400) { const l = writeBatch(db); js.slice(i, i + 400).forEach(d => l.delete(d.ref)); await l.commit(); } await deleteDoc(ref('salas', id)); }
