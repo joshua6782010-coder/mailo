@@ -10,7 +10,7 @@
    El escenario 3D está en batalla-3d.js.
    Combate por turnos de artillería: terreno que se rompe, viento, agua y armas
    ========================================================= */
-import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, TORRE } from './batalla-sim.js?v=6';
+import { Motor, TIPOS, ARMAS, MEJORA, TPS, ANCHO, ALTO, MURO, GRUESO, FUERZA, LIMITE, sortear, terreno, suelo, activa, lista, directa, VIDA } from './batalla-sim.js?v=7';
 
 const VERSION_NUBE = './nube.js?v=4', LATIDO = 120000, VIGENTE = 270000, SORTEO = 5500, CLAVE = 'mailo-equipo', CLAVE_SALA = 'mailo-sala';
 const COLOR = ['#22D3EE', '#FF5C74'], EQUIPO = ['Equipo Hielo', 'Equipo Fuego'];
@@ -176,7 +176,7 @@ export const montar = boton => {
   const PX = x => (x - cam.x) * cam.z + W / 2, PY = y => H / 2 - (y - cam.y) * cam.z, MX = px => (px - W / 2) / cam.z + cam.x, MY = py => cam.y - (py - H / 2) / cam.z;
   /* escenario 3D (batalla-3d.js); si el equipo no puede con WebGL, queda el dibujo plano */
   let tres = null, pide3 = null; const P = (x, y) => tres ? tres.proyectar(x, y) : [PX(x), PY(y)], Q = (px, py) => tres ? tres.plano(px, py) : [MX(px), MY(py)];
-  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=4').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
+  const cargar3 = () => pide3 ??= import('./batalla-3d.js?v=5').then(m => { tres = m.crear(lienzo.parentElement); medir(); iconos3(); }).catch(e => console.warn('Batalla en 3D:', e));
   const iconos3 = () => { if (!tres) return; botonesArma.forEach(({ b, k }) => tres.icono(b.querySelector('canvas'), 'arma', k)); if (partida) botonesTipo.forEach(b => tres.icono(b.querySelector('canvas'), 'figura', b.dataset.k, partida.color[partida.yo] || COLOR[0])); };
   const yoEn = () => partida.motor.s.jug.find(j => j.u === partida.yo), miTurno = () => { const s = partida.motor.s; return !!s.act && !s.fin && s.jug[s.act.j].u === partida.yo; }, puedoTirar = () => miTurno() && partida.motor.s.fase === 'turno' && !!activa(partida.motor.s);
   const nombre = i => corto(partida.nombres[partida.motor.s.jug[i].u]);
@@ -271,7 +271,7 @@ export const montar = boton => {
     else if (f.k === 'dano') { p.dolio = true; letras.push({ txt: '-' + f.n, x: f.x, y: f.y + 50, t: 0, d: 1.3 }); if (Math.random() < .5) frase('dano', f.id, f.x, f.y); }
     else if (f.k === 'cae') chispas(f.x, f.y + 16, 40, ['#fff', '#DDE7FF', COLOR[f.eq]], 1.1); else if (f.k === 'agua' || f.k === 'chapuzon') { chispas(f.x, p.motor.s.agua, 26, ['#7FD8FF', '#D6F3FF'], 1); if (f.k === 'agua') letras.push({ txt: '¡Al agua!', x: f.x, y: p.motor.s.agua + 40, t: 0, d: 1.6 }); }
     else if (f.k === 'nace') chispas(f.x, f.y + 8, 14, ['#fff'], .6); else if (f.k === 'tiro') chispas(f.x, f.y, 8, ['#fff'], .4);
-    else if (f.k === 'trineo') p.trineo = { x: f.x, t: 0 }; else if (f.k === 'premio') decir(p.motor.s.jug[f.j].u === p.yo ? '¡Te cae una torreta! Disparará sola al final de cada turno tuyo' : `¡Cae una torreta para ${nombre(f.j)}!`, 4); else if (f.k === 'torre') chispas(f.x, f.y + 4, 20, ['#fff', '#DDE7FF'], .7); else if (f.k === 'rota') chispas(f.x, f.y + 14, 36, ['#7B4DFF', '#FFC857', '#12152F', '#fff'], 1); else if (f.k === 'humo') chispas(f.x, f.y + 16, 30, ['#fff', '#C6FF3D', '#C9D8FF'], .8); else if (f.k === 'baston') chispas(f.x, f.y, 14, ['#FF5C74', '#fff'], .7);
+    else if (f.k === 'trineo') p.trineo = { x: f.x, t: 0 }; else if (f.k === 'premio') decir(p.motor.s.jug[f.j].u === p.yo ? '¡Te cae una torreta! Camina al muro y dispara sola al final de tus turnos' : `¡Cae una torreta para ${nombre(f.j)}!`, 4); else if (f.k === 'vida') decir('¡Cae un corazón! Tócalo con una figura herida para curarla', 3.4); else if (f.k === 'cura') { letras.push({ txt: '+' + f.n, x: f.x, y: f.y + 54, t: 0, d: 1.6 }); chispas(f.x, f.y + 20, 26, ['#FF5C74', '#FFC1CC', '#fff'], .7); if (p.motor.s.jug[f.j].u === p.yo) decir(`¡Tu figura recuperó ${f.n} de vida!`); } else if (f.k === 'torre') chispas(f.x, f.y + 4, 20, ['#fff', '#DDE7FF'], .7); else if (f.k === 'rota') chispas(f.x, f.y + 14, 36, ['#7B4DFF', '#FFC857', '#12152F', '#fff'], 1); else if (f.k === 'humo') chispas(f.x, f.y + 16, 30, ['#fff', '#C6FF3D', '#C9D8FF'], .8); else if (f.k === 'baston') chispas(f.x, f.y, 14, ['#FF5C74', '#fff'], .7);
     else if (f.k === 'arma' && p.motor.s.jug[f.j].u === p.yo) decir(`¡Listo! ${ARMAS[f.arma].nombre}, nivel ${p.motor.s.jug[f.j].armas[f.arma]}`);
     else if (f.k === 'baja' && p.motor.s.jug[f.j].u === p.yo) decir('¡Derribaste a un rival! Ganaste copos para crear o mejorar armas.', 3.4);
     else if (f.k === 'sube') decir('¡Muerte súbita! El agua empieza a subir.', 3);
@@ -295,7 +295,7 @@ export const montar = boton => {
   const mirar = (s, dt) => {
     const p = partida, ancho = z => Math.max(0, ANCHO / 2 - W / 2 / z), cerca = Math.max(.5, Math.min(1.25, W / (W < 700 ? 560 : 1000))), todo = Math.min(W / (ANCHO + 40), H / 620); let x, y, z;
     if (s.fase === 'prepara' && p.mio) { z = Math.min(W / 940, H / 560); x = p.mio.eq ? MURO + 440 : MURO - 440; y = 270; } else if (p.todo || s.fase === 'prepara' || s.fin) { z = todo; x = MURO; y = 300; }
-    else { const q = s.tiros.at(-1) || (!miTurno() && s.torres.find(t => t.aire)), f = activa(s); z = cerca; if (q) { p.visto = 22; p.foco = [q.x, q.y]; } else if (p.visto > 0) p.visto -= dt * TPS; else if (f) p.foco = [f.x, f.y + 40]; [x, y] = p.foco || [MURO, 300]; if (q && q.y > 700) y = 560; if (p.brillo > .3) { z = Math.max(.36, todo); y = 300; } }
+    else { const q = s.tiros.at(-1) || (!miTurno() && [...s.torres, ...s.vidas].find(t => t.aire)), f = activa(s); z = cerca; if (q) { p.visto = 22; p.foco = [q.x, q.y]; } else if (p.visto > 0) p.visto -= dt * TPS; else if (f) p.foco = [f.x, f.y + 40]; [x, y] = p.foco || [MURO, 300]; if (q && q.y > 700) y = 560; if (p.brillo > .3) { z = Math.max(.36, todo); y = 300; } }
     if (p.libre > performance.now() && !p.todo) return; x = Math.max(MURO - ancho(z), Math.min(MURO + ancho(z), x)); y = Math.max(H / 2 / z - 10, y); const k = calma.matches ? 1 : 1 - Math.exp(-dt * 5); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k; cam.z += (z - cam.z) * k;
   };
   const E_FIG = .46;
@@ -324,9 +324,10 @@ export const montar = boton => {
       if (!tres && s.t - f.golpe < 5) { cx.globalAlpha = .4; en(x, y + 18, k => bola(k, 0, 0, 20, '#FF5C74')); cx.globalAlpha = 1; }
       const [tx, ty] = P(x, y + (tres ? 54 : 50)); if (cam.z > .42) rotulo(corto(p.nombres[j.u]), tx, ty - 13, 11, p.color[j.u]); rotulo(f.hp, tx, ty, cam.z > .42 ? 13 : 11, '#fff'); if (act && !s.fin) { const b = ty - 30 - (calma.matches ? 0 : Math.abs(Math.sin(ahora / 260)) * 7); cx.fillStyle = '#C6FF3D'; cx.beginPath(); cx.moveTo(tx - 8, b - 10); cx.lineTo(tx + 8, b - 10); cx.lineTo(tx, b); cx.fill(); }
     }
+    for (const v of s.vidas) { const y = v.py + (v.y - v.py) * resto; if (!tres) en(v.x, y + 14, k => { bola(k, -5, -4, 7, '#FF3B5C'); bola(k, 5, -4, 7, '#FF3B5C'); k.beginPath(); k.moveTo(-11.5, -1); k.lineTo(0, 13); k.lineTo(11.5, -1); k.fill(); caja(k, -1.5, -7, 3, 10, 1, '#fff'); caja(k, -5, -3.5, 10, 3, 1, '#fff'); }); if (cam.z > .42) rotulo('+' + VIDA.cura, ...P(v.x, y + 40), 12, '#8CFFB5'); }
     for (const t of s.torres) { const y = t.py + (t.y - t.py) * resto, c = p.color[s.jug[t.j].u];
-      if (!tres) en(t.x, y, k => { caja(k, -12, -10, 24, 10, 3, '#4A2AA8'); bola(k, 0, -18, 10, c); k.scale(t.dir, 1); caja(k, 4, -23, 20, 7, 3, '#12152F'); if (t.aire) { k.fillStyle = '#FF5C74'; k.beginPath(); k.arc(0, -62, 26, Math.PI, 0); k.fill(); } });
-      if (cam.z > .42) { const [tx, ty] = P(t.x, y + 44); rotulo('Torreta de ' + corto(p.nombres[s.jug[t.j].u]), tx, ty - 13, 10, c); rotulo(t.hp, tx, ty, 12, '#fff'); } }
+      const tX = t.px + (t.x - t.px) * resto; if (!tres) en(tX, y, k => { caja(k, -12, -10, 24, 10, 3, '#4A2AA8'); bola(k, 0, -18, 10, c); k.scale(t.dir, 1); caja(k, 4, -23, 20, 7, 3, '#12152F'); if (t.aire) { k.fillStyle = '#FF5C74'; k.beginPath(); k.arc(0, -62, 26, Math.PI, 0); k.fill(); } });
+      if (cam.z > .42) { const [tx, ty] = P(tX, y + 44); rotulo('Torreta de ' + corto(p.nombres[s.jug[t.j].u]), tx, ty - 13, 10, c); rotulo(t.hp, tx, ty, 12, '#fff'); } }
     if (A && puedoTirar()) { // mira y fuerza
       const [a, b] = p.mira, q = cargaDe(), D = ARMAS[p.arma], x0 = A.x, y0 = A.y + 18; if (D.cielo) { if (p.blanco !== undefined) { cx.strokeStyle = '#C6FF3D'; cx.lineWidth = 2; cx.setLineDash([7, 6]); cx.beginPath(); { const [a1, b1] = P(p.blanco, s.agua), [a2, b2] = P(p.blanco, ALTO + 200); cx.moveTo(a1, b1); cx.lineTo(a2, b2); } cx.stroke(); cx.setLineDash([]); } }
       else { const R = D.cerca ? 44 : 92; cx.strokeStyle = '#C6FF3D'; cx.lineWidth = 2.5; const [mx, my] = P(x0 + a * R, y0 + b * R); cx.beginPath(); cx.arc(mx, my, 8, 0, TAU); cx.moveTo(mx - 12, my); cx.lineTo(mx + 12, my); cx.moveTo(mx, my - 12); cx.lineTo(mx, my + 12); cx.stroke(); for (let i = 0; i < 12; i++) if (q > i / 12) { const [bx, by] = P(x0 + a * (24 + i * 6.2), y0 + b * (24 + i * 6.2)); bola(cx, bx, by, (2.5 + i * .55) * cam.z, `hsl(${78 - i * 7} 100% 60%)`); } }
@@ -339,7 +340,7 @@ export const montar = boton => {
     const ya = PY(s.agua); if (ya < H) { cx.fillStyle = 'rgba(28,110,180,.82)'; cx.beginPath(); cx.moveTo(-9, H + 9); for (let x = -9; x <= W + 12; x += 12) cx.lineTo(x, ya + (calma.matches ? 0 : Math.sin(x / 34 + ahora / 520) * 4)); cx.lineTo(W + 9, H + 9); cx.fill(); cx.strokeStyle = '#A9E6FF'; cx.lineWidth = 2; cx.beginPath(); for (let x = -9; x <= W + 12; x += 12) cx.lineTo(x, ya + (calma.matches ? 0 : Math.sin(x / 34 + ahora / 520) * 4)); cx.stroke(); }
     }
     pintarGloria(); letras = letras.filter(e => (e.t += dt) < e.d); for (const e of letras) {
-      if (!e.globo) { cx.globalAlpha = Math.min(1, (e.d - e.t) * 3); rotulo(e.txt, ...P(e.x, e.y + e.t * 34), e.txt[0] === '-' ? 20 : 17, e.txt[0] === '-' ? '#FF8A9B' : '#7FD8FF'); cx.globalAlpha = 1; continue; }
+      if (!e.globo) { cx.globalAlpha = Math.min(1, (e.d - e.t) * 3); rotulo(e.txt, ...P(e.x, e.y + e.t * 34), '+-'.includes(e.txt[0]) ? 20 : 17, e.txt[0] === '-' ? '#FF8A9B' : e.txt[0] === '+' ? '#8CFFB5' : '#7FD8FF'); cx.globalAlpha = 1; continue; }
       const f = s.figs.find(f => f.id === e.id); if (f) { e.x = f.x; e.y = f.y; } cx.font = '600 13px Inter, system-ui, sans-serif'; const w = cx.measureText(e.txt).width + 20, x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, P(e.x, e.y + 50)[0])), y = P(e.x, e.y + 50)[1] - 58; caja(cx, x - w / 2, y - 14, w, 28, 12, '#fff'); cx.beginPath(); cx.moveTo(x - 6, y + 13); cx.lineTo(x + 6, y + 13); cx.lineTo(x, y + 21); cx.fill(); cx.fillStyle = '#12152F'; cx.textAlign = 'center'; cx.fillText(e.txt, x, y + 5);
     }
     cx.restore();
