@@ -101,7 +101,7 @@
   botonEquipo.type = 'button'; botonEquipo.className = 'nv-boton be-abrir';
   botonEquipo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c.4-3.6 2.6-5.4 5.5-5.4s5.100 1.800 5.500 5.400M15.500 14.200c3.300-.500 5.500 1.200 6 4.300"/></svg><span>Jugar en equipo</span><b hidden></b>';
   botones.append(botonEquipo);
-  import('./batalla-equipo.js?v=3').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
+  import('./batalla-equipo.js?v=4').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
   const juego = () => {
     const si = raiz.classList.contains('navidad');
     botonJuego.hidden = botonEquipo.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);

@@ -5,7 +5,7 @@
    Isla de pan de jengibre con betún de nieve que se esculpe con cada explosión.
    ========================================================= */
 import * as T from './js/vendor/three.module.min.js';
-import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=3';
+import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=4';
 
 const V = T.Vector3, C = (h, k = new T.Color()) => k.set(h);
 /* ---------- piezas de colores unidas en una sola malla (un solo dibujo por personaje) ---------- */
@@ -46,6 +46,8 @@ const ARMA = { // apuntan a +x, centradas en la mano
   napalm: () => [[CIL, '#E5324B', 0, 0, 0, 5, 18, 5, 0, 0, X90], [CONO, '#FF9F43', 13, 0, 0, 5, 9, 5, 0, 0, X90], [CIL, '#FFC857', -3, 0, 0, 5.3, 3, 5.3, 0, 0, X90], [CUBO, '#FFC857', -9, 0, 0, 5, 14, 1.4], [CUBO, '#FFC857', -9, 0, 0, 5, 1.4, 14]]
 };
 const NIEVE = () => [[ESF, '#fff', 0, 0, 0, 7], [ESF, '#DDE7FF', 2, 2, 3, 4.6]], CHISPA = () => [[ESF, '#FFC857', 0, 0, 0, 4.4], [ESF, '#FF5C74', 2, 1, 2, 2.6]], COPO = () => [[ESF, '#fff', 0, 0, 0, 3.6]];
+const TORRETA = c => [[CIL, '#4A2AA8', 0, 4, 0, 13, 8, 13], [CIL, '#7B4DFF', 0, 9, 0, 10, 4, 10], ...Array.from({ length: 8 }, (_, i) => [ESF, i % 2 ? '#FFC857' : '#fff', Math.cos(i * .785) * 12.6, 5, Math.sin(i * .785) * 12.6, 1.7])], CABEZA = c => [[ESF, c, 0, 0, 0, 10, 9, 10], [CIL, '#12152F', 13, 3, 0, 3.6, 18, 3.6, 0, 0, X90 + .35], [CIL, '#FFC857', 20.5, 5.8, 0, 4.8, 3.5, 4.8, 0, 0, X90 + .35], [ARO, '#fff', 0, 0, 0, 9.4, 9.4, 4, Math.PI / 2], ...ojos3(6.6, 4.4, 2.6, 4), ...gorro3(-2, 8.4, 6, c)];
+const PARACAIDAS = c => [...Array.from({ length: 8 }, (_, i) => { const a = i * .785; return [ESF, i % 2 ? '#fff' : c, Math.cos(a) * 15, 60, Math.sin(a) * 15, 13, 11, 13]; }), [ESF, c, 0, 67, 0, 18, 9, 18], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [CIL, '#fff', x * 11, 38, z * 7, .5, 42, .5, z * .22, 0, x * -.3])];
 const PINO = () => [[CIL, '#7A4A2A', 0, 4, 0, 3, 12, 3], ...[[14, 17, 20], [30, 13, 18], [43, 9, 15]].flatMap(([y, r, h], i) => [[CONO, ['#1F8F5F', '#27A56E', '#31B97D'][i], 0, y, 0, r, h, r], [CONO, '#fff', 0, y + h * .3, 0, r * .52, h * .5, r * .52]]), ...FIESTA.map((c, i) => [ESF, c, Math.cos(i * 2.4) * (14 - i * 2), 10 + i * 7, Math.sin(i * 2.4) * (14 - i * 2), 2]), [ESF, '#FFC857', 0, 53, 0, 3.2]];
 const DULCE = () => [...Array.from({ length: 7 }, (_, i) => [CIL, i % 2 ? '#fff' : '#E5324B', 0, 3 + i * 6, 0, 3.4, 6, 3.4]), [GANCHO, '#fff', 8, 42, 0, 8, 8, 11], [ESF, '#E5324B', 16, 42, 0, 3.4]];
 
@@ -144,10 +146,11 @@ export const crear = padre => {
         if (act && o.arma) { const w = cosas.saca(gArma(o.arma)); w.position.set(x + (izq ? -7 : 7), y + b + 17, 13); w.rotation.set(0, izq ? Math.PI : 0, ap && !o.cielo ? Math.atan2(o.mira[1], Math.abs(o.mira[0])) : 0); w.scale.setScalar(['bola', 'trineo'].includes(o.arma) ? .6 : .85); }
       }
       for (const q of s.tumbas) { const m = cosas.saca(tumba(o.colores[q.eq])); m.position.set(q.x, q.y, 0); m.scale.setScalar(.9); }
+      for (const q of s.torres) { const c = o.colorDe(q), y = q.py + (q.y - q.py) * o.resto, vaiven = q.aire && !calma ? Math.sin(ahora * 2.4) * .12 : 0, b = cosas.saca(geo('b' + c, () => TORRETA(c))); b.position.set(q.x, y, 0); b.rotation.z = vaiven; const h = cosas.saca(geo('h' + c, () => CABEZA(c))); h.position.set(q.x - vaiven * 18, y + 18, 0); h.rotation.set(0, (q.dir < 0 ? Math.PI + .5 : -.5) + (calma ? 0 : Math.sin(ahora * 1.3 + q.id) * .25), 0); if (q.aire) { const d = cosas.saca(geo('d' + c, () => PARACAIDAS(c))); d.position.set(q.x, y, 0); d.rotation.z = vaiven; } }
       let nf = 0; const flama = (x, y, zz, r, c) => { if (nf >= nF) return; M4.makeScale(r, r * 1.15, r).setPosition(x, y, zz); fuego.setMatrixAt(nf, M4); fuego.setColorAt(nf++, C(c, col)); };
       for (const q of s.tiros) {
         const x = q.px + (q.x - q.px) * o.resto, y = q.py + (q.y - q.py) * o.resto; if (q.fuego) { for (let k = 0; k < 3; k++) { const a = calma ? .5 : (ahora * 1.7 + k / 3 + q.x * .13) % 1; flama(x + Math.sin(k * 2.1 + q.x + ahora * 5) * 5, y + 4 + a * 25, (k - 1) * 8, 8.5 * (1 - a * .8), FLAMA[Math.min(3, k + (a > .5 ? 1 : 0))]); } continue; }
-        const W_ = q.arma, m = cosas.saca(q.hijo ? geo('chispa', CHISPA) : W_ === 'bazuca' ? geo('nieve', NIEVE) : W_ === 'rafaga' ? geo('copo', COPO) : W_ === 'trineo' ? geo('regalo', () => regalo3(0, 0, 0, 7, '#E5324B', '#fff')) : gArma(W_)); m.position.set(x, y + ({ reno: 15, bola: 12, vela: 8, esfera: 6, santa: 8, mega: 7, pinata: 6 }[W_] || 0), 0);
+        const W_ = q.arma, m = cosas.saca(q.hijo ? geo('chispa', CHISPA) : W_ === 'bazuca' || W_ === 'torreta' ? geo('nieve', NIEVE) : W_ === 'rafaga' ? geo('copo', COPO) : W_ === 'trineo' ? geo('regalo', () => regalo3(0, 0, 0, 7, '#E5324B', '#fff')) : gArma(W_)); m.position.set(x, y + ({ reno: 15, bola: 12, vela: 8, esfera: 6, santa: 8, mega: 7, pinata: 6 }[W_] || 0), 0);
         if (W_ === 'estrella') { m.scale.setScalar(2.1); m.rotation.z = ahora * 2; } else if (W_ === 'reno') { m.rotation.y = q.dir < 0 ? Math.PI + .35 : -.35; m.rotation.z = calma ? 0 : Math.sin(ahora * 20) * .1; } else if (W_ === 'carambano' || W_ === 'napalm') m.rotation.z = Math.atan2(q.vy, q.vx); else if (W_ !== 'vela') { m.rotation.z = -x / 11; m.rotation.y = .4; }
         if (q.mecha && q.mecha - (s.t - q.nace) < 30 && s.t % 6 < 3) m.material = matRojo; if (W_ === 'vela' || W_ === 'santa') flama(x + 2, y + (W_ === 'vela' ? 22 : 26), 2, 3 + Math.sin(ahora * 30), FLAMA[s.t % 3]);
       }
