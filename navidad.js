@@ -16,7 +16,7 @@
   const guardar = v => { try { localStorage.setItem(CLAVE, v ? 'si' : 'no'); } catch { } };
 
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'navidad.css?v=14'; document.head.append(css);
+  css.rel = 'stylesheet'; css.href = 'navidad.css?v=15'; document.head.append(css);
 
   /* ---------- gorro en el logo ---------- */
   document.querySelectorAll('.logo').forEach(l => l.insertAdjacentHTML('beforeend',
@@ -101,7 +101,7 @@
   botonEquipo.type = 'button'; botonEquipo.className = 'nv-boton be-abrir';
   botonEquipo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c.4-3.6 2.6-5.4 5.5-5.4s5.100 1.800 5.500 5.400M15.500 14.200c3.300-.500 5.500 1.200 6 4.300"/></svg><span>Jugar en equipo</span><b hidden></b>';
   botones.append(botonEquipo);
-  import('./batalla-equipo.js?v=5').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
+  import('./batalla-equipo.js?v=6').then(m => m.montar(botonEquipo)).catch(e => { console.warn('Batalla en equipo:', e); botonEquipo.remove(); });
   const juego = () => {
     const si = raiz.classList.contains('navidad');
     botonJuego.hidden = botonEquipo.hidden = !si; botonJuego.setAttribute('aria-pressed', jugar);
@@ -116,7 +116,7 @@
   const chico = matchMedia('(max-width:900px)');
   const ubicar = () => {
     const cta = document.querySelector('.nav-cta'), nav = document.querySelector('.p-nav');
-    if (chico.matches || !(cta || nav)) (document.querySelector('footer') || document.querySelector('main') || document.body).append(botones);
+    if (chico.matches || !(cta || nav)) (document.querySelector('footer:not(.be-panel)') || document.querySelector('main') || document.body).append(botones);
     else cta ? cta.prepend(botones) : nav.after(botones);
   };
   ubicar(); chico.addEventListener('change', ubicar);

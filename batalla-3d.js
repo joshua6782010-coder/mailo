@@ -5,7 +5,7 @@
    Isla de pan de jengibre con betún de nieve que se esculpe con cada explosión.
    ========================================================= */
 import * as T from './js/vendor/three.module.min.js';
-import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=5';
+import { ANCHO, MURO, GRUESO, terreno, suelo } from './batalla-sim.js?v=6';
 
 const V = T.Vector3, C = (h, k = new T.Color()) => k.set(h);
 /* ---------- piezas de colores unidas en una sola malla (un solo dibujo por personaje) ---------- */
@@ -48,6 +48,7 @@ const ARMA = { // apuntan a +x, centradas en la mano
 const NIEVE = () => [[ESF, '#fff', 0, 0, 0, 7], [ESF, '#DDE7FF', 2, 2, 3, 4.6]], CHISPA = () => [[ESF, '#FFC857', 0, 0, 0, 4.4], [ESF, '#FF5C74', 2, 1, 2, 2.6]], COPO = () => [[ESF, '#fff', 0, 0, 0, 3.6]];
 const TORRETA = c => [[CIL, '#4A2AA8', 0, 4, 0, 13, 8, 13], [CIL, '#7B4DFF', 0, 9, 0, 10, 4, 10], ...Array.from({ length: 8 }, (_, i) => [ESF, i % 2 ? '#FFC857' : '#fff', Math.cos(i * .785) * 12.6, 5, Math.sin(i * .785) * 12.6, 1.7])], CABEZA = c => [[ESF, c, 0, 0, 0, 10, 9, 10], [CIL, '#12152F', 13, 3, 0, 3.6, 18, 3.6, 0, 0, X90 + .35], [CIL, '#FFC857', 20.5, 5.8, 0, 4.8, 3.5, 4.8, 0, 0, X90 + .35], [ARO, '#fff', 0, 0, 0, 9.4, 9.4, 4, Math.PI / 2], ...ojos3(6.6, 4.4, 2.6, 4), ...gorro3(-2, 8.4, 6, c)];
 const PARACAIDAS = c => [...Array.from({ length: 8 }, (_, i) => { const a = i * .785; return [ESF, i % 2 ? '#fff' : c, Math.cos(a) * 15, 60, Math.sin(a) * 15, 13, 11, 13]; }), [ESF, c, 0, 67, 0, 18, 9, 18], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [CIL, '#fff', x * 11, 38, z * 7, .5, 42, .5, z * .22, 0, x * -.3])];
+const ANGEL = () => [...FIGURA.pinguino('#FFC857').filter((_, i) => i < 12).map(p => p[1] === '#2A3166' ? [p[0], '#FDFBFF', ...p.slice(2)] : p), ...ojos3(6.4, 29, 3, 3.2), [ARO, '#FFD54A', 0, 42, 0, 7, 7, 5, Math.PI / 2], ...[-1, 1].flatMap(l => [[ESF, '#fff', -7, 22, l * 15, 3, 12, 8, l * -.7], [ESF, '#EAF0FF', -8, 16, l * 21, 2.6, 9, 6, l * -1]]), [CIL, '#FFC21F', 18, 24, 0, 1.1, 18, 1.1, 0, 0, X90 + .25], [CONO, '#FFC21F', 28, 26.6, 0, 5, 7, 5, 0, 0, Math.PI / 2 + .25]];
 const PINO = () => [[CIL, '#7A4A2A', 0, 4, 0, 3, 12, 3], ...[[14, 17, 20], [30, 13, 18], [43, 9, 15]].flatMap(([y, r, h], i) => [[CONO, ['#1F8F5F', '#27A56E', '#31B97D'][i], 0, y, 0, r, h, r], [CONO, '#fff', 0, y + h * .3, 0, r * .52, h * .5, r * .52]]), ...FIESTA.map((c, i) => [ESF, c, Math.cos(i * 2.4) * (14 - i * 2), 10 + i * 7, Math.sin(i * 2.4) * (14 - i * 2), 2]), [ESF, '#FFC857', 0, 53, 0, 3.2]];
 const DULCE = () => [...Array.from({ length: 7 }, (_, i) => [CIL, i % 2 ? '#fff' : '#E5324B', 0, 3 + i * 6, 0, 3.4, 6, 3.4]), [GANCHO, '#fff', 8, 42, 0, 8, 8, 11], [ESF, '#E5324B', 16, 42, 0, 3.4]];
 
@@ -82,7 +83,7 @@ export const crear = padre => {
   const R = new T.WebGLRenderer({ canvas: lz, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping; padre.prepend(lz);
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches, esc = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, 60, 7000); let W = 1, H = 1, dpr = Math.min(devicePixelRatio || 1, 1.5), giro = 0, alza = 0, t = 0;
   { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); for (const [a, b] of [[0, '#2F7FE0'], [.45, '#7CC4F7'], [.7, '#CDEBFF'], [1, '#FFF1DC']]) g.addColorStop(a, b); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; esc.background = tx; }
-  esc.fog = new T.Fog('#BFE4FB', 1900, 5200); esc.add(new T.HemisphereLight('#DCEFFF', '#D9B48C', 1.6)); const sol = new T.DirectionalLight('#FFF4E0', 2.3); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0006; sol.shadow.normalBias = 1.5; esc.add(sol, sol.target);
+  esc.fog = new T.Fog('#BFE4FB', 1900, 5200); const cielo = new T.HemisphereLight('#DCEFFF', '#D9B48C', 1.6); esc.add(cielo); const sol = new T.DirectionalLight('#FFF4E0', 2.3); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0006; sol.shadow.normalBias = 1.5; esc.add(sol, sol.target);
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), matRojo = new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, emissive: '#FF2F47', emissiveIntensity: .75 }), malla = (g, m = mat, sombra = true) => { const o = new T.Mesh(g, m); o.castShadow = sombra; o.receiveShadow = sombra; return o; };
   const memo = new Map(), geo = (k, f) => memo.get(k) || (memo.set(k, junta(f())), memo.get(k)), gFig = (tipo, col) => geo('f' + tipo + col, () => FIGURA[tipo](col)), gArma = k => geo('a' + k, ARMA[k]);
 
@@ -130,6 +131,18 @@ export const crear = padre => {
   const cosas = bolsa(), M4 = new T.Matrix4(), col = new T.Color(), nP = 520, part = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: .8 }), nP), nF = 60, fuego = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ transparent: true, opacity: .88 }), nF); part.setColorAt(0, col); fuego.setColorAt(0, col); part.frustumCulled = fuego.frustumCulled = false; part.castShadow = true; esc.add(part, fuego);
   const FLAMA = ['#FFF3B0', '#FFC857', '#FF8A2B', '#FF4A2B'], v = new V(), rayo = new T.Raycaster(), plano = new T.Plane(new V(0, 0, 1), 0);
   const tumba = c => geo('t' + c, () => [[ESF, '#fff', 0, 0, 0, 13, 6, 11], ...gorro3(0, 6, 6.5, c)]);
+  /* granada santa: el cielo se abre, bajan rayos dorados y un coro de pingüinos ángeles */
+  const degradado = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); for (const [a, b] of [[0, 0], [.12, .75], [.55, .5], [1, .06]]) g.addColorStop(a, `rgba(255,255,255,${b})`); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new T.CanvasTexture(c); })();
+  const gRayo = new T.CylinderGeometry(.35, 1, 1, 28, 1, true), rayos = Array.from({ length: 26 }, (_, i) => { const o = new T.Mesh(gRayo, new T.MeshBasicMaterial({ map: degradado, color: i % 2 ? '#FFC98A' : '#FFAE4D', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); o.visible = false; o.renderOrder = 5; esc.add(o); return o; });
+  const aureola = new T.Mesh(new T.TorusGeometry(1, .07, 10, 60), new T.MeshBasicMaterial({ color: '#FFE27A', transparent: true, opacity: 0, fog: false })); aureola.visible = false; esc.add(aureola);
+  const azul = C('#BFE4FB'), oro = C('#F7DC98'), solB = C('#FFF4E0'), solO = C('#FFD56B');
+  const gloria = (s, o, ahora) => {
+    const { k, x, y } = o.gloria; sol.intensity = 2.3 + 1.5 * k; sol.color.lerpColors(solB, solO, k); cielo.intensity = 1.6 + .5 * k; esc.fog.color.lerpColors(azul, oro, k); esc.backgroundIntensity = 1 - .5 * k; let n = 0;
+    const pon = (rx, ry, ancho, op, giroZ) => { const r = rayos[n++]; if (!r) return; r.visible = true; r.material.opacity = op * k; r.scale.set(ancho, 900, ancho * .5); r.rotation.z = giroZ; r.position.set(rx - Math.sin(giroZ) * 450, ry + 440, -6); };
+    if (k > .02) { const m = calma ? 0 : 1; pon(x, y, 95, .85, 0); pon(x, y, 48, .9, 0); for (let i = 0; i < 9; i++) pon(100 + i * 200, 90, 62 + 18 * Math.sin(i * 2.3), .34 + .16 * m * Math.sin(ahora * 1.6 + i * 1.7), .2 * Math.sin(i * 1.3 + m * ahora * .35)); for (const f of s.figs) if (s.t - f.golpe < 26) pon(f.x, f.y - 4, 30, .95, 0); // un rayo sobre cada quien
+      const baja = 1 - Math.pow(1 - Math.min(1, k * 1.15), 3); for (let i = 0; i < 6; i++) { const l = i % 2 ? 1 : -1, a = cosas.saca(geo('angel', ANGEL)); a.position.set(x + l * (105 + Math.floor(i / 2) * 92), y + 150 + Math.floor(i / 2) * 38 + (1 - baja) * 520 + m * Math.sin(ahora * 2.2 + i) * 9, -34); a.rotation.set(0, l < 0 ? -.45 : Math.PI + .45, m * Math.sin(ahora * 4 + i) * .06); a.scale.setScalar(1.25); } }
+    for (; n < rayos.length; n++) rayos[n].visible = false; aureola.visible = k > .02; aureola.material.opacity = k; aureola.position.set(x, y + 62 + (calma ? 0 : Math.sin(ahora * 3) * 4), 0); aureola.scale.setScalar(20 + 18 * k); aureola.rotation.set(Math.PI / 2 - .25, 0, 0);
+  };
   let lento = 0, cuadros = 0, previo = 0;
   const api = {
     lienzo: lz, get giro() { return giro; }, girar(dx, dy) { giro = Math.max(-.85, Math.min(.85, giro + dx)); alza = Math.max(-.16, Math.min(.55, alza + dy)); }, centrar() { giro = alza = 0; },
@@ -154,6 +167,7 @@ export const crear = padre => {
         if (W_ === 'estrella') { m.scale.setScalar(2.1); m.rotation.z = ahora * 2; } else if (W_ === 'reno') { m.rotation.y = q.dir < 0 ? Math.PI + .35 : -.35; m.rotation.z = calma ? 0 : Math.sin(ahora * 20) * .1; } else if (W_ === 'carambano' || W_ === 'napalm') m.rotation.z = Math.atan2(q.vy, q.vx); else if (W_ !== 'vela') { m.rotation.z = -x / 11; m.rotation.y = .4; }
         if (q.mecha && q.mecha - (s.t - q.nace) < 30 && s.t % 6 < 3) m.material = matRojo; if (W_ === 'vela' || W_ === 'santa') flama(x + 2, y + (W_ === 'vela' ? 22 : 26), 2, 3 + Math.sin(ahora * 30), FLAMA[s.t % 3]);
       }
+      gloria(s, o, ahora);
       if (o.trineo) { const m = cosas.saca(gArma('trineo')); m.position.set(o.trineo.x - 800 + 1600 * o.trineo.t, 640, -20); m.scale.setScalar(2.4); m.rotation.y = -.25; for (let k = 1; k < 4; k++) { const r = cosas.saca(gArma('reno')); r.position.set(m.position.x + 55 + k * 62, 650 + Math.sin(ahora * 9 + k) * 6, -20); r.scale.setScalar(1.5); r.rotation.y = -.25; } }
       let n = 0; for (const e of o.efectos) { const k = e.t / e.d; if (e.onda) { const r = e.onda * (.35 + .65 * Math.sqrt(k)); for (let q = 0; q < 5; q++) { const a = q * 2.4 + e.x; flama(e.x + Math.cos(a) * r * .4, e.y + Math.sin(a) * r * .4, Math.sin(q * 1.9) * r * .4 + 12, r * (.62 - q * .05) * (1 - k * k), FLAMA[Math.min(3, Math.floor(k * 3 + q * .4))]); } continue; } if (n >= nP) continue; e.z ??= (Math.random() - .5) * 20; e.vz ??= (Math.random() - .35) * Math.hypot(e.vx, e.vy) * .7; e.z += e.vz * o.dt; const r = e.r * 1.5 * (1 - k * k); M4.makeScale(r, r, r).setPosition(e.x, e.y, e.z); part.setMatrixAt(n, M4); part.setColorAt(n++, C(e.c, col)); }
       part.count = n; fuego.count = nf; part.instanceMatrix.needsUpdate = fuego.instanceMatrix.needsUpdate = part.instanceColor.needsUpdate = fuego.instanceColor.needsUpdate = true; cosas.fin(); R.render(esc, cam);

@@ -32,7 +32,7 @@ export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segu
   estrella:  { nombre: 'Estrella fugaz',  nota: 'Cae del cielo donde toques',  costo: 5, golpe: 66, area: 78, empuje: 13, cielo: 1, espera: 2 },
   mega:      { nombre: 'Mega regalo',     nota: 'Explosión gigante a los 7 s', costo: 5, golpe: 78, area: 105, empuje: 14, mecha: 140, espera: 3 },
   napalm:    { nombre: 'Ataque napalm',   nota: 'Cae del cielo, quema y quita más de la mitad de la vida', mitad: .6, costo: 5, golpe: 16, area: 30, empuje: 6, cielo: 5, hijos: 3, quema: 110, espera: 3 },
-  santa:     { nombre: 'Granada santa',   nota: 'Truena a los 8 s y quita más de la mitad de la vida', mitad: .6, costo: 6, golpe: 92, area: 128, empuje: 16, mecha: 160, espera: 4 }
+  santa:     { nombre: 'Granada santa',   nota: 'A los 8 s ilumina todo y quita el 70 % de la vida', fija: .7, costo: 6, golpe: 92, area: 128, empuje: 16, mecha: 160, espera: 4 }
 };
 // torreta: premio que cae en paracaídas y se queda fija; dispara sola al terminar cada turno de su dueño (no se elige como arma)
 Object.defineProperty(ARMAS, 'torreta', { value: { nombre: 'Torreta', golpe: 16, area: 22, empuje: 4, auto: true } });
@@ -89,7 +89,7 @@ const aplicar = (s, e, fx) => {
   else if (e.k === 'elige') { const o = s.figs.find(o => o.id === e.id && o.j === i); if (o && !A.movio) A.f = o.id; }
   else if (e.k === 'pasa') terminarTurno(s);
   else if (e.k === 'fuego' && tiene(ARMAS, e.arma) && lista(j, e.arma)) {
-    const W = ARMAS[e.arma], n = j.armas[e.arma] - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t, ataque: s.t, mitad: W.mitad ? W.mitad + n * .1 : 0, total: e.arma === 'santa' && j.santo };
+    const W = ARMAS[e.arma], n = j.armas[e.arma] - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t, ataque: s.t, mitad: W.mitad ? W.mitad + n * .1 : 0, fija: W.fija || 0, total: e.arma === 'santa' && j.santo };
     let vx = e.x / 100, vy = e.y / 100; const v = Math.sqrt(vx * vx + vy * vy); if (v > FUERZA) { vx *= FUERZA / v; vy *= FUERZA / v; } if (!W.cielo && vx) f.dir = vx < 0 ? -1 : 1;
     if (W.mueve) { // cambia de lugar sin gastar el tiro
       const x = tope(e.x, 20, ANCHO - 20); let y = ALTO; while (y > s.agua && !solido(s, x, y - 1)) y--; if (y <= s.agua + 4) return;
@@ -113,12 +113,12 @@ const muere = (s, f, agua, fx) => {
   const a = s.act && s.jug[s.act.j]; if (!a || a.eq === f.eq) return; // solo cuentan los rivales
   a.bajas++; a.copos += 2; s.jug.forEach((o, i) => { if (i !== s.act.j && o.eq === a.eq) o.copos++; }); fx.push({ k: 'baja', j: s.act.j });
 };
-/* napalm y granada santa: el primer contacto de cada ataque quita siempre más de la mitad de la vida */
-const alcanzado = (s, f, p, golpe, fx) => { if (p.mitad && f.ataque !== p.ataque) { f.ataque = p.ataque; golpe = Math.max(golpe, Math.ceil(f.max * p.mitad)); } herir(s, f, golpe, fx); };
+/* napalm: el primer contacto de cada ataque quita siempre más de la mitad de la vida; granada santa: exactamente el 70 %, una sola vez */
+const alcanzado = (s, f, p, golpe, fx) => { if (p.fija) { if (f.ataque === p.ataque) return; f.ataque = p.ataque; return herir(s, f, Math.ceil(f.max * p.fija), fx); } if (p.mitad && f.ataque !== p.ataque) { f.ataque = p.ataque; golpe = Math.max(golpe, Math.ceil(f.max * p.mitad)); } herir(s, f, golpe, fx); };
 const estalla = (s, p, fx) => {
   s.hoyos.push([Math.round(p.x), Math.round(p.y), Math.round(p.area * .82)]); fx.push({ k: 'pum', x: p.x, y: p.y, area: p.area, arma: p.arma });
   for (const f of [...s.figs]) { f.quieta = false; if ((p.total || p.arma === 'torreta') && f.eq === s.jug[p.j].eq) continue; const a = f.x - p.x, b = f.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + RADIO; if (d >= R) continue; const k = 1 - d / R, q = p.empuje * (.35 + .65 * k), m = Math.max(d, 4); f.vx += a / m * q; f.vy += b / m * q * .8 + q * .45; f.salto = false; alcanzado(s, f, p, p.golpe * Math.min(1, k * 1.35 + .12), fx); }
-  if (p.total) { for (const f of [...s.figs]) if (f.eq !== s.jug[p.j].eq) herir(s, f, f.hp, fx); s.fin = { gana: s.jug[p.j].eq }; fx.push({ k: 'fin' }); }
+  if (p.total) { for (const f of [...s.figs]) if (f.eq !== s.jug[p.j].eq) alcanzado(s, f, p, 0, fx); } // la infinita alcanza a todos los rivales
   for (const t of s.torres) { const a = t.x - p.x, b = t.y + 16 - p.y, d = Math.sqrt(a * a + b * b), R = p.area + 16; if (d < R && !(p.total && t.eq === s.jug[p.j].eq)) t.hp -= Math.round(p.golpe * Math.min(1, (1 - d / R) * 1.35 + .12)); }
   for (const t of s.torres) if (t.hp <= 0) fx.push({ k: 'rota', x: t.x, y: t.y }); s.torres = s.torres.filter(t => t.hp > 0);
   if (ARMAS[p.arma].hijos && !p.hijo) for (let k = 0; k < ARMAS[p.arma].hijos; k++) { const h = { ...p, hijo: true, nace: s.t, y: p.y + 6, vx: (k - 2) * 2.1 + (azar(s) - .5) * 1.4, vy: 7 + azar(s) * 3.5, mecha: 0, fuego: !!ARMAS[p.arma].quema }; if (h.fuego) { h.vx = (k - 1) * 2.4 + (azar(s) - .5); h.vy = 3 + azar(s) * 2; } h.px = h.x; h.py = h.y; s.tiros.push(h); }
