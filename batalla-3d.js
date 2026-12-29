@@ -5,7 +5,7 @@
    Isla de pan de jengibre con betún de nieve que se esculpe con cada explosión.
    ========================================================= */
 import * as T from './js/vendor/three.module.min.js';
-import { ANCHO, MURO, FONDO, ESCUDO, GENKI, terreno, piso, cima } from './batalla-sim.js?v=11';
+import { ANCHO, MURO, FONDO, ESCUDO, GENKI, terreno, piso, cima } from './batalla-sim.js?v=12';
 import { TEMAS } from './batalla-temas.js?v=2';
 
 const V = T.Vector3, C = (h, k = new T.Color()) => k.set(h);
@@ -278,9 +278,9 @@ export const crear = padre => {
     if (g) {
       const edad = s.t + o.resto - g.nace, k = Math.min(1, edad / GENKI.carga), x = g.px + (g.x - g.px) * o.resto, y = g.py + (g.y - g.py) * o.resto, zg = g.pz + (g.z - g.pz) * o.resto, R = g.r * (calma ? 1 : 1 + .035 * Math.sin(t * 17) + .02 * Math.sin(t * 41)); esferaG.position.set(x, y, zg); esferaG.scale.setScalar(R); esferaG.rotation.y = t * .5; halo.position.set(x, y, zg); halo.scale.setScalar(R * (4.4 + .25 * Math.sin(t * 9)));
       for (let i = 0; i < nMot; i++) { const h = (i * .618034) % 1, a = i * 2.399963, w = 60 + Math.sqrt((i * .7548) % 1) * 880, u = (t * (.32 + h * .3) + h * 7.3) % 1, e = u * u * (3 - 2 * u), v = a + e * 2.2 * (i % 2 ? 1 : -1), c = 1 - e, ox = MURO + Math.cos(a) * w, oz = Math.sin(a) * w, q = Math.hypot(ox - x, oz - zg), b = Math.atan2(oz - zg, ox - x) + e * 1.5; pMot[i * 3] = x + Math.cos(b) * q * c; pMot[i * 3 + 2] = zg + Math.sin(b) * q * c; pMot[i * 3 + 1] = (130 + h * 60) * c + y * e + Math.sin(e * Math.PI) * 110 * (h - .2); }
-      gMot.attributes.position.needsUpdate = true; motas.material.opacity = Math.min(1, edad / 14) * (edad > GENKI.carga ? Math.max(0, 1 - (edad - GENKI.carga) / 12) : 1); motas.material.size = 20 + 14 * k; return { x, y, z: zg, l: 1800 + 7000 * k };
+      gMot.attributes.position.needsUpdate = true; motas.material.opacity = Math.min(1, edad / 14) * (edad > GENKI.carga ? Math.max(0, 1 - (edad - GENKI.carga) / 12) : 1); motas.material.size = 20 + 14 * k; return { x, y, z: zg, l: 700 + 5600 * k };
     }
-    if (n) { const u = n.t / n.d, e = 1 - (1 - u) ** 3; nova.position.set(n.x, n.y, n.z); nova.scale.setScalar(90 + 1150 * e); nova.material.uniforms.uA.value = .85 * (1 - u) ** 1.4; columna.position.set(n.x, n.y + 1200, n.z); columna.scale.set(150 * (1 - u) + 6, 2600, 150 * (1 - u) + 6); columna.material.opacity = .8 * (1 - u); return { x: n.x, y: n.y + 90, z: n.z, l: 26000 * (1 - u) ** 2 }; }
+    if (n) { const u = n.t / n.d, e = 1 - (1 - u) ** 3; nova.position.set(n.x, n.y, n.z); nova.scale.setScalar(60 + (GENKI.area - 40) * e); nova.material.uniforms.uA.value = .5 * (1 - u) ** 1.4; columna.position.set(n.x, n.y + 1200, n.z); columna.scale.set(150 * (1 - u) + 6, 2600, 150 * (1 - u) + 6); columna.material.opacity = .6 * (1 - u); return { x: n.x, y: n.y + 90, z: n.z, l: 15000 * (1 - u) ** 2 }; }
     return null;
   };
   const FLAMA = ['#FFF3B0', '#FFC857', '#FF8A2B', '#FF4A2B'], v = new V(), rayo = new T.Raycaster(), plano = new T.Plane(new V(0, 0, 1), 0);

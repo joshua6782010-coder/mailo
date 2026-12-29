@@ -1,6 +1,6 @@
 /* Mailo · rival de la PC para la batalla. Solo decide jugadas; las reglas son las mismas del motor.
    Dificultad media: busca un buen tiro con las cuentas del juego y le agrega un poco de error a la puntería. */
-import { ARMAS, TIPOS, FUERZA, GENKI, activa, lista, trayecto, piso, terreno, solido, nivelDe } from './batalla-sim.js?v=11';
+import { ARMAS, TIPOS, FUERZA, GENKI, activa, lista, trayecto, piso, terreno, solido, nivelDe } from './batalla-sim.js?v=12';
 
 export const crearPC = (motor, u, azar = Math.random) => {
   let n = 0, r = { turno: -1 }; const dado = q => azar() < q, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -39,17 +39,17 @@ export const crearPC = (motor, u, azar = Math.random) => {
     const s = motor.s, i = s.jug.findIndex(j => j.u === u), j = s.jug[i]; if (!j || s.fin) return;
     if (s.fase === 'prepara') { if (j.quedan > 0 && s.t > (7 - j.quedan) * 12 + 8 && r.puse !== j.quedan) { r.puse = j.quedan; const k = Object.keys(TIPOS); mandar({ k: 'crear', tipo: k[Math.floor(azar() * k.length)], x: 0, y: 0 }); } return; }
     if (!s.act || s.act.j !== i) return; const f = activa(s); if (!f) return;
-    if (r.turno !== s.turno) r = { turno: s.turno, paso: 0, va: s.t + (s.ruleta ? 66 : 24) + Math.floor(azar() * 16) };
+    if (r.turno !== s.turno) r = { turno: s.turno, paso: 0, va: s.t + (s.ruleta ? 40 : 10) + Math.floor(azar() * 10) };
     if (r.paso === 1) { // caminando: se detiene antes del agua y brinca si algo le estorba
       if (!pisa(s, f, r.a, 34)) r.va = 0; else if (f.quieta && s.t % 8 === 0) { if (r.x !== undefined && Math.hypot(f.x - r.x, f.z - r.z) < 3 && !r.salto) { r.salto = true; mandar({ k: 'salta', x: Math.round(Math.cos(r.a) * 100), y: Math.round(Math.sin(r.a) * 100) }); } r.x = f.x; r.z = f.z; }
     }
     if (s.t < r.va) return;
     if (r.paso === 0) {
-      if (s.fase !== 'turno') return; if (!j.genki && j.bajas >= GENKI.meta && dado(.35)) { mandar({ k: 'genki' }); r.paso = 9; return; } if (j.escudos && dado(.6)) mandar({ k: 'escudo' });
+      if (s.fase !== 'turno') return; if (!j.genki && j.bajas >= GENKI.meta && dado(.35)) { const R = s.figs.filter(o => o.eq !== f.eq), nota = c => R.reduce((q, o) => q + (dist(o, c) < GENKI.area ? o.hp : 0), 0), c = R.sort((a, b) => nota(b) - nota(a))[0]; if (c && nota(c) > 90) { mandar({ k: 'genki', x: Math.round(c.x), y: Math.round(c.z) }); r.paso = 9; return; } } if (j.escudos && dado(.6)) mandar({ k: 'escudo' });
       if (!s.ruleta && dado(.65)) { const c = Object.keys(ARMAS).filter(a => ARMAS[a].costo && !ARMAS[a].mueve && !j.armas[a] && ARMAS[a].costo <= j.copos); if (c.length) mandar({ k: 'arma', arma: c[Math.floor(azar() * c.length)] }); }
       const m = s.figs.filter(o => o.eq !== f.eq).sort((a, b) => dist(a, f) - dist(b, f))[0], d = m ? dist(m, f) : 0, a = m && rumboA(s, f, Math.atan2(m.z - f.z, m.x - f.x) + (azar() - .5) * .9);
-      if (m && a !== null && (d > 330 ? dado(.85) : d > 90 && dado(.55))) { r.a = a; r.paso = 1; r.va = s.t + 22 + Math.floor(azar() * 46); anda(a); } else { r.paso = 2; r.va = s.t + 12; }
-    } else if (r.paso === 1) { mandar({ k: 'anda', x: 0, y: 0 }); r.paso = 2; r.va = s.t + 16; }
+      if (m && a !== null && (d > 330 ? dado(.85) : d > 90 && dado(.55))) { r.a = a; r.paso = 1; r.va = s.t + 16 + Math.floor(azar() * 32); anda(a); } else { r.paso = 2; r.va = s.t + 6; }
+    } else if (r.paso === 1) { mandar({ k: 'anda', x: 0, y: 0 }); r.paso = 2; r.va = s.t + 8; }
     else if (r.paso === 2) { if (s.fase !== 'turno' || !f.quieta) return; dispara(s, f, j); r.paso = 3; r.va = s.t + 8; }
     else if (r.paso === 3 && s.fase === 'vuela' && f.quieta) { const m = s.figs.filter(o => o.eq !== f.eq).sort((a, b) => dist(a, f) - dist(b, f))[0]; r.paso = 9; if (m && (r.huye || dado(.4))) { const a = rumboA(s, f, Math.atan2(f.z - m.z, f.x - m.x)); if (a !== null) { r.a = a; anda(a); r.paso = 4; r.va = s.t + (r.huye ? 70 : 26); } } }
     else if (r.paso === 4) { mandar({ k: 'anda', x: 0, y: 0 }); r.paso = 9; }

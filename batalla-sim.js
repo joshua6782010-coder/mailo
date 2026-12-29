@@ -8,14 +8,14 @@
    Coordenadas: la isla es redonda, con centro en (MURO, 0): x a los lados, y hacia arriba, z de fondo a frente;
    el agua sube desde abajo. Rumbo de cada figura: (rx, rz), de largo 1.
    ========================================================= */
-export const TPS = 20, ANCHO = 2000, ALTO = 760, MURO = ANCHO / 2, GRUESO = 26, FIGURAS = 7, PREPARA = 20 * TPS, TURNO = 25 * TPS, RETIRADA = 5 * TPS, LIMITE = 15 * 60 * TPS, FUERZA = 21, RADIO = 14, FONDO = ANCHO / 2, ORILLA = 800; // la isla es un círculo de radio FONDO con centro en (MURO, 0); ORILLA: radio hasta donde se puede estar de pie
+export const TPS = 20, ANCHO = 2000, ALTO = 760, MURO = ANCHO / 2, GRUESO = 26, FIGURAS = 7, PREPARA = 30 * TPS, TURNO = 18 * TPS, RETIRADA = 3 * TPS, LIMITE = 15 * 60 * TPS, FUERZA = 21, RADIO = 14, FONDO = ANCHO / 2, ORILLA = 800; // la isla es un círculo de radio FONDO con centro en (MURO, 0); ORILLA: radio hasta donde se puede estar de pie
 const G = .36, SUBITA = 7; // turnos por persona antes de que empiece a subir el agua
 
 export const TIPOS = {
-  muneco:   { nombre: 'Muñeco',    nota: 'Equilibrado',       hp: 60, paso: 2.3, salto: 1,    tiro: 1 },
-  pinguino: { nombre: 'Pingüino',  nota: 'Corre y salta más', hp: 52, paso: 3.4, salto: 1.25, tiro: 1 },
-  oso:      { nombre: 'Oso polar', nota: 'Aguanta más',       hp: 82, paso: 1.7, salto: .85,  tiro: 1 },
-  duende:   { nombre: 'Duende',    nota: 'Pega más fuerte',   hp: 48, paso: 2.5, salto: 1.05, tiro: 1.25 }
+  muneco:   { nombre: 'Muñeco',    nota: 'Equilibrado',       hp: 60, paso: 3.1, salto: 1,    tiro: 1 },
+  pinguino: { nombre: 'Pingüino',  nota: 'Corre y salta más', hp: 52, paso: 4.59, salto: 1.25, tiro: 1 },
+  oso:      { nombre: 'Oso polar', nota: 'Aguanta más',       hp: 82, paso: 2.29, salto: .85,  tiro: 1 },
+  duende:   { nombre: 'Duende',    nota: 'Pega más fuerte',   hp: 48, paso: 3.38, salto: 1.05, tiro: 1.25 }
 };
 /* costo en copos (0 = la tienes desde el inicio); espera = turnos propios entre usos */
 export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segundo); las que no tienen, truenan al chocar
@@ -37,10 +37,10 @@ export const ARMAS = { // mecha: tiempo antes de explotar, en pasos (20 = 1 segu
 };
 // torreta: premio que cae en paracaídas, camina hacia el rival más cercano y se queda fija a buena distancia; dispara sola al terminar cada turno de su dueño (no se elige como arma)
 Object.defineProperty(ARMAS, 'torreta', { value: { nombre: 'Torreta', golpe: 22, area: 22, empuje: 4, auto: true } });
-/* poder máximo: con 3 rivales derribados, una sola vez por batalla. La figura junta energía de toda la isla en una esfera gigante que acaba con el equipo contrario */
-Object.defineProperty(ARMAS, 'genki', { value: { nombre: 'Esfera de energía', golpe: 0, area: 110, empuje: 0, auto: true } });
-export const GENKI = { meta: 3, carga: 100, vuelo: 34, radio: 105 };
-export const TORRE = { hp: 80, cada: 4, max: 2, cerca: 190, paso: .9 }, VIDA = { cura: 40, cada: 3, max: 4 };
+/* poder máximo: con 3 rivales derribados, una sola vez por batalla. La figura junta energía de toda la isla en una esfera gigante. Se elige dónde cae: a cada rival dentro del radio le quita el 90 % de la vida que tenga, sin derribarlo */
+Object.defineProperty(ARMAS, 'genki', { value: { nombre: 'Esfera de energía', golpe: 0, area: 460, empuje: 0, auto: true, cielo: 1 } });
+export const GENKI = { meta: 3, area: 460, quita: .9, carga: 100, vuelo: 34, radio: 105 };
+export const TORRE = { hp: 80, cada: 4, max: 2, cerca: 190, paso: 1.22 }, VIDA = { cura: 40, cada: 3, max: 4 };
 /* escudo: no se compra. Se gana en combate: cada rival dañado en un turno suma 1 y cada derribado completa el poder. La cúpula cubre a 3 figuras como máximo */
 export const ESCUDO = { mide: 140, max: 3, aguante: 90, meta: 3, guarda: 2, rondas: 2 };
 export const directa = W => !!(W.cerca || W.recto || W.cielo || W.deja || W.corre); // no se carga fuerza
@@ -142,13 +142,17 @@ export const nuevo = (semilla, equipos, santos = [], juego = {}) => { // santos:
     jug: uids.map(u => ({ u, eq: equipos[u], quedan: FIGURAS, copos: solo(equipos[u]) ? 3 : 2, bajas: 0, ult: 0, turnos: 0, flojo: 0, merito: 0, escudos: 0, genki: false, armas: Object.fromEntries(Object.keys(ARMAS).map(k => [k, ARMAS[k].costo && !santos.includes(u) ? 0 : 1])), usos: {}, santo: santos.includes(u) }))
   }; s.sitios = repartir(s); return s;
 };
-const colocar = (s, i, tipo, fx) => { const j = s.jug[i], [x, z] = s.sitios[i][FIGURAS - j.quedan], y = piso(terreno(s), x, z), hp = TIPOS[tipo].hp; j.quedan--; const f = { id: ++s.n, j: i, eq: j.eq, tipo, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, dir: 1, rx: 1, rz: 0, hp, max: hp, quieta: true, golpe: -99 }; rumbo(f, MURO - x, -z); s.figs.push(f); fx.push({ k: 'nace', x, y, z }); };
+/* ¿cabe una figura ahí? en tierra firme, fuera de los muros, sin encimarse y sin nacer pegada a un rival */
+const AIRE = 110, PEGADO = 44, RUMBOS = [[1, 0], [.7, .7], [0, 1], [-.7, .7], [-1, 0], [-.7, -.7], [0, -1], [.7, -.7]];
+export const cabe = (s, i, x, z) => { if (radio(x, z) > ORILLA - 10 || enMuro(s, x, z, 20)) return false; const T = terreno(s); if (piso(T, x, z) < 76) return false; for (const f of s.figs) { const a = f.x - x, b = f.z - z, d = f.eq === s.jug[i].eq ? PEGADO : AIRE; if (a * a + b * b < d * d) return false; } return true; };
+const hueco = (s, i, x, z) => { [x, z] = dentro(x, z, ORILLA - 12); x = Math.round(x); z = Math.round(z); if (cabe(s, i, x, z)) return [x, z]; for (let r = 16; r < 900; r += 16) for (const [a, b] of RUMBOS) { const u = Math.round(x + a * r), w = Math.round(z + b * r); if (cabe(s, i, u, w)) return [u, w]; } return [x, z]; }; // el lugar libre más cercano al que se pidió
+const colocar = (s, i, tipo, fx, pide) => { const j = s.jug[i], [x, z] = hueco(s, i, ...(pide || s.sitios[i][FIGURAS - j.quedan])), y = piso(terreno(s), x, z), hp = TIPOS[tipo].hp; j.quedan--; const f = { id: ++s.n, j: i, eq: j.eq, tipo, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, dir: 1, rx: 1, rz: 0, hp, max: hp, quieta: true, golpe: -99 }; rumbo(f, MURO - x, -z); s.figs.push(f); fx.push({ k: 'nace', x, y, z }); };
 export const activa = s => s.act && s.figs.find(f => f.id === s.act.f);
 export const lista = (s, j, k) => s.ruleta ? nivelDe(s, j, k) > 0 : j.armas[k] > 0 && !(j.usos[k] > j.turnos); // creada y sin espera; en ruleta, la que tocó
 
 const aplicar = (s, e, fx) => {
   const i = s.jug.findIndex(j => j.u === e.de); if (i < 0 || s.fin) return; const j = s.jug[i];
-  if (e.k === 'crear') { if (s.fase === 'prepara' && tiene(TIPOS, e.tipo) && j.quedan > 0) colocar(s, i, e.tipo, fx); return; }
+  if (e.k === 'crear') { if (s.fase === 'prepara' && tiene(TIPOS, e.tipo) && j.quedan > 0) colocar(s, i, e.tipo, fx, e.x > 0 && Number.isFinite(e.y) ? [e.x, e.y] : null); return; }
   if (s.ruleta && (e.k === 'arma' || e.k === 'mejora')) return;
   if (e.k === 'arma') { if (tiene(ARMAS, e.arma) && !j.armas[e.arma] && j.copos >= ARMAS[e.arma].costo) { j.copos -= ARMAS[e.arma].costo; j.armas[e.arma] = 1; fx.push({ k: 'arma', j: i, arma: e.arma }); } return; }
   if (e.k === 'mejora') { const n = tiene(ARMAS, e.arma) ? j.armas[e.arma] : 0; if (n > 0 && n < 3 && j.copos >= MEJORA[n]) { j.copos -= MEJORA[n]; j.armas[e.arma]++; fx.push({ k: 'arma', j: i, arma: e.arma }); } return; }
@@ -162,13 +166,13 @@ const aplicar = (s, e, fx) => {
   }
   else if (s.fase !== 'turno') return;
   else if (e.k === 'genki') {
-    const m = s.figs.filter(o => o.eq !== f.eq); if (j.genki || j.bajas < GENKI.meta || !m.length) return; let x = 0, z = 0; for (const o of m) { x += o.x / m.length; z += o.z / m.length; } const b = [...m].sort((p, q) => lejos(p, { x, z }) - lejos(q, { x, z }) || p.id - q.id)[0]; // cae sobre el rival más céntrico
+    if (j.genki || j.bajas < GENKI.meta || !Number.isFinite(e.x) || !Number.isFinite(e.y)) return; const [x, z] = dentro(e.x, e.y, FONDO - 60), b = { x, z, y: Math.max(s.agua, piso(terreno(s), x, z)) };
     j.genki = true; A.anda = 0; A.retira = s.t + GENKI.carga + GENKI.vuelo + 3 * TPS; s.fase = 'vuela'; j.flojo = 0; rumbo(f, b.x - f.x, b.z - f.z); const y = f.y + 70;
     s.tiros.push({ j: i, f: f.id, arma: 'genki', golpe: 0, area: 110, empuje: 0, nace: s.t, ataque: s.t, mitad: 0, x: f.x, y, z: f.z, px: f.x, py: y, pz: f.z, vx: 0, vy: 0, vz: 0, x0: f.x, y0: f.y, z0: f.z, bx: b.x, by: b.y, bz: b.z, r: 8 }); fx.push({ k: 'genki', j: i, x: f.x, y: f.y, z: f.z, id: f.id });
   }
   else if (e.k === 'elige') { const o = s.figs.find(o => o.id === e.id && o.j === i); if (o && !A.movio) A.f = o.id; }
   else if (e.k === 'pasa') terminarTurno(s);
-  else if (e.k === 'gira') { if (s.ruleta && j.copos >= GIRO) { j.copos -= GIRO; s.hasta += 3 * TPS; girar(s, fx); } }
+  else if (e.k === 'gira') { if (s.ruleta && j.copos >= GIRO) { j.copos -= GIRO; s.hasta += 2 * TPS; girar(s, fx); } }
   else if (e.k === 'fuego' && tiene(ARMAS, e.arma) && lista(s, j, e.arma)) {
     const W = ARMAS[e.arma], n = nivelDe(s, j, e.arma) - 1, golpe = W.golpe * N_GOLPE[n] * TIPOS[f.tipo].tiro, area = W.area * N_AREA[n], base = { j: i, f: f.id, arma: e.arma, golpe, area, empuje: W.empuje, nace: s.t, ataque: s.t, mitad: W.mitad ? W.mitad + n * .1 : 0, fija: W.fija || 0, total: e.arma === 'santa' && j.santo };
     let vx = e.x / 100, vy = e.y / 100, vz = (e.id || 0) / 100; const v = Math.sqrt(vx * vx + vy * vy + vz * vz); if (v > FUERZA) { vx *= FUERZA / v; vy *= FUERZA / v; vz *= FUERZA / v; } if (!W.cielo) rumbo(f, vx, vz); // en las que caen del cielo, (x, y) es el punto del mapa (x, z)
@@ -209,7 +213,7 @@ const estalla = (s, p, fx) => {
   for (const t of s.torres) if (t.hp <= 0) fx.push({ k: 'rota', x: t.x, y: t.y, z: t.z }); s.torres = s.torres.filter(t => t.hp > 0);
   if (ARMAS[p.arma].hijos && !p.hijo) for (let k = 0; k < ARMAS[p.arma].hijos; k++) { const h = { ...p, hijo: true, nace: s.t, y: p.y + 6, vx: (k - 2) * 2.1 + (azar(s) - .5) * 1.4, vy: 7 + azar(s) * 3.5, mecha: 0, fuego: !!ARMAS[p.arma].quema }; if (h.fuego) { h.vx = (k - 1) * 2.4 + (azar(s) - .5); h.vy = 3 + azar(s) * 2; } h.vz = (azar(s) - .5) * (h.fuego ? 4 : 5); h.px = h.x; h.py = h.y; h.pz = h.z; s.tiros.push(h); }
 };
-const terminarTurno = s => { if (s.act) s.act.anda = 0; s.fase = 'pausa'; s.hasta = s.t + TPS; };
+const terminarTurno = s => { if (s.act) s.act.anda = 0; s.fase = 'pausa'; s.hasta = s.t + TPS * .4; };
 /* ---------- torretas ---------- */
 const soltarTorre = (s, fx) => { // cae junto a una figura de alguien al azar
   let js = s.jug.map((j, i) => i).filter(i => s.figs.some(f => f.j === i) && s.torres.filter(t => t.j === i).length < TORRE.max); if (!js.length) return;
@@ -273,7 +277,7 @@ const siguiente = (s, fx) => {
   if (!s.turno) s.eq = Math.floor(azar(s) * s.lados); else do s.eq = (s.eq + 1) % s.lados; while (!hay[s.eq]); s.turno++; const js = s.jug.map((j, i) => i).filter(i => s.jug[i].eq === s.eq && s.figs.some(f => f.j === i));
   let i = js.find(i => i > s.rot[s.eq]); if (i === undefined) i = js[0]; s.rot[s.eq] = i; const j = s.jug[i], fs = s.figs.filter(f => f.j === i), f = fs.find(f => f.id > j.ult) || fs[0]; j.ult = f.id; if (j.turnos++) { j.copos++; if (j.santo) for (const k in j.armas) j.armas[k] = Math.min(3, j.armas[k] + 1); }
   s.act = { j: i, f: f.id, anda: 0, movio: false, hizo: false, retira: 0 }; s.escudos = s.escudos.filter(e => e.hasta >= s.turno); s.fase = 'turno'; s.hasta = s.t + (j.flojo > 1 ? 6 * TPS : TURNO); s.viento = Math.round((azar(s) * 2 - 1) * 100 * (MAPAS[s.mapa].viento || 1)) / 100;
-  if (s.turno > SUBITA * s.jug.length) { s.agua += 9; for (const f of s.figs) f.quieta = false; fx.push({ k: 'sube' }); } fx.push({ k: 'turno', j: i }); if (s.ruleta) { if (j.flojo < 2) s.hasta += 3 * TPS; girar(s, fx); } if (s.turno % TORRE.cada === 3) soltarTorre(s, fx); if (s.turno % VIDA.cada === 2) soltarVida(s, fx);
+  if (s.turno > SUBITA * s.jug.length) { s.agua += 9; for (const f of s.figs) f.quieta = false; fx.push({ k: 'sube' }); } fx.push({ k: 'turno', j: i }); if (s.ruleta) { if (j.flojo < 2) s.hasta += 2 * TPS; girar(s, fx); } if (s.turno % TORRE.cada === 3) soltarTorre(s, fx); if (s.turno % VIDA.cada === 2) soltarVida(s, fx);
 };
 
 /* ---------- movimiento ---------- */
@@ -282,7 +286,7 @@ const mover = (s, f, fx) => {
   const A = s.act;
   if (f.quieta) {
     if (A && A.f === f.id && A.anda) { // caminar: sube escalones bajos, no paredes; si choca de lado, se desliza
-      const v = TIPOS[f.tipo].paso; for (const [dx, dz] of [[f.rx * v, f.rz * v], [f.rx * v, 0], [0, f.rz * v]]) { if (!dx && !dz) continue; const x = f.x + dx, z = f.z + dz; let y = f.y + 7; if (!libre(s, x, y, z)) continue; while (y > f.y - 9 && !solido(s, x, y - 1, z)) y--; f.x = x; f.y = y; f.z = z; if (!solido(s, x, y - 1, z)) { f.quieta = false; f.vx = f.rx * 1.5; f.vz = f.rz * 1.5; f.vy = 0; } break; }
+      const v = TIPOS[f.tipo].paso; for (const [dx, dz] of [[f.rx * v, f.rz * v], [f.rx * v, 0], [0, f.rz * v]]) { if (!dx && !dz) continue; const x = f.x + dx, z = f.z + dz; let y = f.y + 9; if (!libre(s, x, y, z)) continue; while (y > f.y - 11 && !solido(s, x, y - 1, z)) y--; f.x = x; f.y = y; f.z = z; if (!solido(s, x, y - 1, z)) { f.quieta = false; f.vx = f.rx * 1.5; f.vz = f.rz * 1.5; f.vy = 0; } break; }
     }
   } else {
     f.vy -= s.g * 1.15; const n = Math.max(1, Math.ceil(Math.max(Math.abs(f.vx), Math.abs(f.vy), Math.abs(f.vz)) / 3));
@@ -305,8 +309,9 @@ const volar = (s, p, fx) => { // devuelve true mientras siga en el aire
   if (p.arma === 'genki') { // crece sobre la figura y luego cae
     const edad = s.t - p.nace, k = Math.min(1, edad / GENKI.carga); p.r = 8 + (GENKI.radio - 8) * k; const y = p.y0 + 62 + p.r; if (edad <= GENKI.carga) { p.y = y; return true; }
     const u = (edad - GENKI.carga) / GENKI.vuelo, v = u * u; p.x = p.x0 + (p.bx - p.x0) * v; p.z = p.z0 + (p.bz - p.z0) * v; p.y = y + (p.by - y) * v + 4 * 90 * v * (1 - v); if (u < 1) return true;
-    const eq = s.jug[p.j].eq; s.hoyos.push([Math.round(p.bx), Math.round(p.by), 96, Math.round(p.bz)]); fx.push({ k: 'nova', x: p.bx, y: p.by, z: p.bz, j: p.j }); s.escudos = s.escudos.filter(e => e.eq === eq);
-    for (const t of s.torres) if (t.eq !== eq) { t.hp = 0; fx.push({ k: 'rota', x: t.x, y: t.y, z: t.z }); } s.torres = s.torres.filter(t => t.hp > 0); for (const f of [...s.figs]) if (f.eq !== eq) muere(s, f, false, fx); else f.quieta = false; return false;
+    const eq = s.jug[p.j].eq, toca = o => { const a = o.x - p.bx, c = o.z - p.bz; return o.eq !== eq && a * a + c * c < GENKI.area * GENKI.area; }; if (p.by > 115) s.hoyos.push([Math.round(p.bx), Math.round(p.by) + 24, 62, Math.round(p.bz)]); /* hoyo poco hondo: nadie cae al agua por él */ fx.push({ k: 'nova', x: p.bx, y: p.by, z: p.bz, j: p.j }); s.escudos = s.escudos.filter(e => { if (!toca(e)) return true; fx.push({ k: 'quiebra', x: e.x, y: e.y, z: e.z }); return false; });
+    for (const t of s.torres) if (toca(t)) { t.hp = 0; fx.push({ k: 'rota', x: t.x, y: t.y, z: t.z }); } s.torres = s.torres.filter(t => t.hp > 0);
+    for (const f of s.figs) { f.quieta = false; if (!toca(f)) continue; const n = Math.min(f.hp - 1, Math.round(f.hp * GENKI.quita)); f.golpe = s.t; if (n < 1) continue; f.hp -= n; fx.push({ k: 'dano', x: f.x, y: f.y, z: f.z, n, id: f.id }); if (s.act && f.cuenta !== s.turno) { f.cuenta = s.turno; merito(s, 1, fx); } } return false;
   }
   if (W.corre) { // el reno: camina, brinca las paredes y si no puede, da la vuelta
     const toca = s.figs.filter(f => { const a = f.x - p.x, b = f.y - p.y, c = f.z - p.z; return f.eq !== s.jug[p.j].eq && a * a + b * b + c * c < 900; }), edad = s.t - p.nace;
