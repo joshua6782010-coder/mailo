@@ -1,6 +1,6 @@
 /* Mailo · rival de la PC para la batalla. Solo decide jugadas; las reglas son las mismas del motor.
    Dificultad media: busca un buen tiro con las cuentas del juego y le agrega un poco de error a la puntería. */
-import { ARMAS, TIPOS, FUERZA, GENKI, activa, lista, trayecto, piso, terreno, solido, nivelDe } from './batalla-sim.js?v=12';
+import { ARMAS, TIPOS, FUERZA, GENKI, activa, lista, trayecto, piso, terreno, solido, nivelDe } from './batalla-sim.js?v=13';
 
 export const crearPC = (motor, u, azar = Math.random) => {
   let n = 0, r = { turno: -1 }; const dado = q => azar() < q, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
